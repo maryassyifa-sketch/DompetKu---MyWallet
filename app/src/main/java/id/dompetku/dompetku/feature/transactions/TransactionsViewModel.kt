@@ -257,6 +257,98 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
+    fun validateTransferForConfirmation(
+        fromPocketId: String?,
+        toPocketId: String?,
+        amountDigits: String,
+        note: String,
+    ): Boolean {
+        if (fromPocketId.isNullOrBlank() || toPocketId.isNullOrBlank()) {
+            triggerError(R.string.transfer_error_select_both)
+            return false
+        }
+        if (fromPocketId == toPocketId) {
+            triggerError(R.string.transfer_error_same_pocket)
+            return false
+        }
+        val amount = RupiahFormat.parseToLong(amountDigits)
+        if (amount <= 0L) {
+            triggerError(R.string.trx_error_amount_zero)
+            return false
+        }
+        if (note.trim().length > TransactionEntry.MAX_NOTE_LENGTH) {
+            triggerError(R.string.trx_error_note_too_long)
+            return false
+        }
+        val fromPocket = _uiState.value.activePockets.firstOrNull { it.id == fromPocketId }
+        if (fromPocket == null) {
+            triggerError(R.string.pocket_detail_not_found_title)
+            return false
+        }
+        if (fromPocket.balance < amount) {
+            triggerInsufficientBalance(fromPocket.name, fromPocket.balance)
+            return false
+        }
+        clearFormError()
+        return true
+    }
+
+    fun submitTransfer(
+        fromPocketId: String?,
+        toPocketId: String?,
+        amountDigits: String,
+        note: String,
+    ) {
+        if (_uiState.value.isSubmitting) return
+        if (!validateTransferForConfirmation(fromPocketId, toPocketId, amountDigits, note)) return
+
+        val amount = RupiahFormat.parseToLong(amountDigits)
+        val safeFromId = fromPocketId ?: return
+        val safeToId = toPocketId ?: return
+
+        _uiState.update {
+            it.copy(
+                isSubmitting = true,
+                submitSucceeded = false,
+                formErrorRes = null,
+                formErrorPocketName = null,
+                formErrorAvailableFormatted = null,
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                val receipt = transactionRepository.transfer(
+                    fromPocketId = safeFromId,
+                    toPocketId = safeToId,
+                    amount = amount,
+                    note = note,
+                )
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        submitSucceeded = true,
+                        savedReceipt = receipt,
+                    )
+                }
+            } catch (e: InsufficientBalanceException) {
+                triggerInsufficientBalance(e.pocketName, e.availableBalance)
+            } catch (_: SamePocketTransferException) {
+                triggerError(R.string.transfer_error_same_pocket)
+            } catch (_: InvalidTransactionAmountException) {
+                triggerError(R.string.trx_error_amount_zero)
+            } catch (_: InvalidTransactionNoteException) {
+                triggerError(R.string.trx_error_note_too_long)
+            } catch (_: PocketNotFoundException) {
+                triggerError(R.string.pocket_detail_not_found_title)
+            } catch (_: ArchivedPocketException) {
+                triggerError(R.string.pocket_detail_not_found_subtitle)
+            } catch (_: Exception) {
+                triggerError(R.string.trx_error_save)
+            }
+        }
+    }
+
     private fun triggerError(@StringRes errorRes: Int) {
         _uiState.update {
             it.copy(

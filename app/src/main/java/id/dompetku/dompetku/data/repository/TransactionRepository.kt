@@ -266,6 +266,98 @@ class TransactionRepository @Inject constructor(
         }.await()
     }
 
+    /**
+     * F07: Transfer antar dompet dalam satu `db.runTransaction` atomik.
+     * Mematuhi aturan Firestore: SEMUA operasi baca (`tx.get`) selesai sebelum operasi tulis pertama.
+     */
+    suspend fun transfer(
+        fromPocketId: String,
+        toPocketId: String,
+        amount: Long,
+        note: String?,
+        occurredAt: Timestamp = Timestamp.now(),
+    ): TransactionReceipt {
+        if (fromPocketId.isBlank() || toPocketId.isBlank() || fromPocketId == toPocketId) {
+            throw SamePocketTransferException()
+        }
+        if (amount <= 0L) throw InvalidTransactionAmountException()
+        val cleanNote = TransactionRules.sanitizeAndValidateNote(note)
+        val uid = requireUid()
+
+        val fromRef = pocketsCollection(uid).document(fromPocketId)
+        val toRef = pocketsCollection(uid).document(toPocketId)
+        val txRef = transactionsCollection(uid).document()
+        val now = Timestamp.now()
+
+        return firestore.runTransaction { tx ->
+            // 1. SEMUA READ sebelum WRITE (aturan wajib Firestore Transaction)
+            val fromSnap = tx.get(fromRef)
+            val toSnap = tx.get(toRef)
+
+            val fromPocket = fromSnap.toObject(Pocket::class.java)
+                ?: throw PocketNotFoundException(fromPocketId)
+            val toPocket = toSnap.toObject(Pocket::class.java)
+                ?: throw PocketNotFoundException(toPocketId)
+
+            if (fromPocket.archived) throw ArchivedPocketException(fromPocket.name)
+            if (toPocket.archived) throw ArchivedPocketException(toPocket.name)
+
+            // 2. VALIDASI & HITUNG SALDO KEDUA DOMPET
+            val balances = TransactionRules.computeTransferBalances(
+                fromPocketId = fromPocketId,
+                toPocketId = toPocketId,
+                fromBalance = fromPocket.balance,
+                toBalance = toPocket.balance,
+                amount = amount,
+                fromPocketName = fromPocket.name,
+            )
+
+            val entry = TransactionEntry(
+                id = txRef.id,
+                type = TransactionEntry.TYPE_TRANSFER,
+                amount = amount,
+                pocketId = fromPocketId,
+                toPocketId = toPocketId,
+                categoryKey = null,
+                note = cleanNote,
+                occurredAt = occurredAt,
+                createdAt = now,
+            )
+
+            // 3. SEMUA WRITE atomik (1 transaksi + 2 pembaruan saldo)
+            tx.set(txRef, entry)
+            tx.update(
+                fromRef,
+                mapOf(
+                    "balance" to balances.newFromBalance,
+                    "updatedAt" to now,
+                ),
+            )
+            tx.update(
+                toRef,
+                mapOf(
+                    "balance" to balances.newToBalance,
+                    "updatedAt" to now,
+                ),
+            )
+
+            TransactionReceipt(
+                transactionId = txRef.id,
+                type = TransactionEntry.TYPE_TRANSFER,
+                amount = amount,
+                pocketId = fromPocketId,
+                pocketName = fromPocket.name,
+                balanceAfter = balances.newFromBalance,
+                toPocketId = toPocketId,
+                toPocketName = toPocket.name,
+                toBalanceAfter = balances.newToBalance,
+                categoryKey = null,
+                note = cleanNote,
+                occurredAt = occurredAt,
+            )
+        }.await()
+    }
+
     companion object {
         const val COLLECTION_TRANSACTIONS = "transactions"
         const val FIELD_OCCURRED_AT = "occurredAt"

@@ -68,7 +68,7 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 | `PocketDetailScreen` | Ikon Mata pada saldo | Toggle tampil/sembunyi saldo | Slide vertikal + fade | Selesai (M3) |
 | `PocketDetailScreen` | Pil `Pemasukan` | `transactions/add/income?pocketId={id}` | Press scale + Modal Vertikal | Selesai (M4) |
 | `PocketDetailScreen` | Pil `Pengeluaran` | `transactions/add/expense?pocketId={id}` | Press scale + Modal Vertikal | Selesai (M4) |
-| `PocketDetailScreen` | Pil `Transfer` | `transactions/transfer?fromPocketId={id}` | Press scale + Modal Vertikal | Direncanakan (M5) |
+| `PocketDetailScreen` | Pil `Transfer` | `transactions/transfer?fromPocketId={id}` | Press scale + Modal Vertikal | Selesai (M5) |
 | `PocketDetailScreen` | Baris `TransactionRow` | Bottom Sheet detail transaksi | Press scale + Bottom Sheet naik pegas | Selesai (M4) |
 | `PocketDetailScreen` | Tautan `Lihat Semua` (riwayat) | `transactions/history?pocketId={id}` | Slide Horizontal (Push) | Selesai (M4) |
 
@@ -80,7 +80,7 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 |---|---|---|---|---|
 | `TransactionsScreen` (sementara Sesi 2; tampilan referensi penuh di M6) | Tombol `Catat Pemasukan` | `transactions/add/income` | Press scale + Modal Vertikal | Selesai (M4) |
 | `TransactionsScreen` | Tombol `Catat Pengeluaran` | `transactions/add/expense` | Press scale + Modal Vertikal | Selesai (M4) |
-| `TransactionsScreen` | Tombol `Transfer Antar Dompet` | `transactions/transfer` | Press scale + Modal Vertikal | Direncanakan (M5) |
+| `TransactionsScreen` | Tombol `Transfer Antar Dompet` | `transactions/transfer` | Press scale + Modal Vertikal | Selesai (M5) |
 | `TransactionsScreen` | Tombol `Riwayat Transaksi` | `transactions/history` | Press scale + Slide Horizontal (Push) | Selesai (M4) |
 | `AddTransactionScreen` (`transactions/add/{type}`) | Tombol `←` | `popBackStack()` | Modal Vertikal (turun) | Selesai (M4) |
 | `AddTransactionScreen` | Switch `Pengeluaran` / `Pemasukan` | Ubah jenis transaksi & daftar kategori | `animateColorAsState` + crossfade kategori | Selesai (M4) |
@@ -92,12 +92,12 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 | `TransactionHistoryScreen` (`transactions/history`) | Tombol `←` | `popBackStack()` | Slide Horizontal (Pop) | Selesai (M4) |
 | `TransactionHistoryScreen` | Kolom cari, chip tipe (`Semua`/`Pemasukan`/`Pengeluaran`/`Transfer`), chip Dompet | Filter daftar transaksi secara real-time | `animateItem()` pada daftar | Selesai (M4) |
 | `TransactionHistoryScreen` | Baris `TransactionRow` | Bottom Sheet detail transaksi (nominal, dompet, kategori, waktu, catatan) | Press scale + Bottom Sheet naik pegas | Selesai (M4) |
-| `TransferScreen` (`transactions/transfer`) | Tombol `←` | `popBackStack()` | Modal Vertikal (turun) | Direncanakan (M5) |
-| `TransferScreen` | Kartu `Dari Dompet` / `Ke Dompet` | Bottom Sheet pilih dompet (mencegah dompet sama) | Bottom Sheet naik pegas + scrim | Direncanakan (M5) |
-| `TransferScreen` | Tombol Tukar (`⇅`) | Tukar dompet asal & tujuan | Rotasi 180° + press scale | Direncanakan (M5) |
-| `TransferScreen` | Input Nominal + chip `Semua Saldo` / `+50rb` / `+100rb` / `+500rb` | Isi nominal + pratinjau saldo kedua dompet | Press scale + hitung angka | Direncanakan (M5) |
-| `TransferScreen` | Tombol `Lanjutkan Transfer` | Validasi → Bottom Sheet Konfirmasi Transfer | Shake jika invalid; Bottom Sheet naik pegas | Direncanakan (M5) |
-| Konfirmasi Sheet (`TransferScreen`) | Tombol `Konfirmasi & Transfer` / `Batal` | `db.runTransaction` atomik (2 baca lalu 3 tulis) → Sheet Centang Sukses | Loading → centang tombol + Canvas centang sukses | Direncanakan (M5) |
+| `TransferScreen` (`transactions/transfer`) | Tombol `←` | `popBackStack()` | Modal Vertikal (turun) | Selesai (M5) |
+| `TransferScreen` | Kartu `Dari Dompet` / `Ke Dompet` | Bottom Sheet pilih dompet (mencegah dompet sama) | Bottom Sheet naik pegas + scrim | Selesai (M5) |
+| `TransferScreen` | Tombol Tukar (`⇅`) | Tukar dompet asal & tujuan | Rotasi 180° + press scale | Selesai (M5) |
+| `TransferScreen` | Input Nominal + chip `Semua Saldo` / `+50rb` / `+100rb` / `+500rb` | Isi nominal + pratinjau saldo kedua dompet | Press scale + hitung angka | Selesai (M5) |
+| `TransferScreen` | Tombol `Lanjutkan Transfer` | Validasi → Bottom Sheet Konfirmasi Transfer | Shake jika invalid; Bottom Sheet naik pegas | Selesai (M5) |
+| Konfirmasi Sheet (`TransferScreen`) | Tombol `Konfirmasi & Transfer` / `Batal` | `db.runTransaction` atomik (2 baca lalu 3 tulis) → Sheet Centang Sukses | Loading → centang tombol + Canvas centang sukses | Selesai (M5) |
 
 ---
 

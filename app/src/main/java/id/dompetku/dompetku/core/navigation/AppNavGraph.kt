@@ -70,6 +70,7 @@ import id.dompetku.dompetku.feature.transactions.AddTransactionScreen
 import id.dompetku.dompetku.feature.transactions.TransactionHistoryScreen
 import id.dompetku.dompetku.feature.transactions.TransactionsScreen
 import id.dompetku.dompetku.feature.transactions.TransactionsViewModel
+import id.dompetku.dompetku.feature.transactions.TransferScreen
 
 /**
  * NavHost utama dengan aturan redirect sesuai ARSITEKTUR.md bagian 1 & 4:
@@ -564,12 +565,9 @@ fun AppNavGraph(
                         transactionsViewModel.resetFormState()
                         navController.navigate(Routes.addTransaction(TransactionEntry.TYPE_EXPENSE, id))
                     },
-                    onTransferClick = {
-                        navController.navigate(Routes.TRANSACTIONS) {
-                            popUpTo(Routes.HOME) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                    onTransferClick = { id ->
+                        transactionsViewModel.resetFormState()
+                        navController.navigate(Routes.transfer(id))
                     },
                     onSeeAllHistoryClick = { id ->
                         navController.navigate(Routes.transactionHistory(id))
@@ -593,7 +591,8 @@ fun AppNavGraph(
                         navController.navigate(Routes.addTransaction(TransactionEntry.TYPE_INCOME))
                     },
                     onTransferClick = {
-                        navController.navigate(Routes.transactionHistory())
+                        transactionsViewModel.resetFormState()
+                        navController.navigate(Routes.transfer())
                     },
                     onOpenHistoryClick = {
                         navController.navigate(Routes.transactionHistory())
@@ -666,6 +665,45 @@ fun AppNavGraph(
                     onTypeFilterSelected = transactionsViewModel::onTypeFilterSelected,
                     onPocketFilterSelected = transactionsViewModel::onPocketFilterSelected,
                     onRetry = transactionsViewModel::startObserving,
+                )
+            }
+
+            // M5: Transfer Antar Dompet (Modal naik dari bawah)
+            composable(
+                route = Routes.TRANSACTIONS_TRANSFER,
+                arguments = listOf(
+                    navArgument("fromPocketId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+                enterTransition = { modalEnter },
+                exitTransition = { pushExit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { modalPopExit },
+            ) { entry ->
+                val fromIdArg = entry.arguments?.getString("fromPocketId")
+                TransferScreen(
+                    initialFromPocketId = fromIdArg,
+                    uiState = transactionsUiState,
+                    onBackClick = {
+                        transactionsViewModel.resetFormState()
+                        navController.popBackStack()
+                    },
+                    onClearError = transactionsViewModel::clearFormError,
+                    onValidateForConfirm = transactionsViewModel::validateTransferForConfirmation,
+                    onConfirmTransfer = transactionsViewModel::submitTransfer,
+                    onSuccessDone = {
+                        transactionsViewModel.resetFormState()
+                        navController.popBackStack()
+                    },
+                    onTransferAgain = transactionsViewModel::resetFormState,
+                    onCreatePocketClick = {
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.POCKETS_NEW)
+                    },
+                    onRetryLoad = transactionsViewModel::startObserving,
                 )
             }
 
