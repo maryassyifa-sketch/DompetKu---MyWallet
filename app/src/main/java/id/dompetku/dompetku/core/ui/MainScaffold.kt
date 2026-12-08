@@ -108,7 +108,7 @@ fun TabScreenHeader(
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DompetkuDimens.SpaceXs),
+            horizontalArrangement = Arrangement.spacedBy(DompetkuDimens.HeaderActionGap),
             content = actions,
         )
     }

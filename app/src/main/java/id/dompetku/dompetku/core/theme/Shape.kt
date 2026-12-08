@@ -1,8 +1,19 @@
 package id.dompetku.dompetku.core.theme
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Indication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -11,6 +22,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -24,6 +37,7 @@ object DompetkuRadii {
     val CardSmall = RoundedCornerShape(12.dp)
     val CardMedium = RoundedCornerShape(14.dp)
     val CardLarge = RoundedCornerShape(16.dp)
+    val BottomSheetTop = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     val InputField = RoundedCornerShape(12.dp)
     val Pill = CircleShape
 }
@@ -49,10 +63,21 @@ object DompetkuDimens {
     val SpaceXxl = 32.dp
 
     val ScreenPaddingH = 16.dp
+    val HeaderActionGap = 2.dp
     val HeaderTitleTopOffset = 22.dp
-    val HeaderTitleBottomGap = 20.dp
+    val HeaderTitleBottomGap = 16.dp
     val HeaderGlowHeight = 136.dp
     val SectionGap = 24.dp
+
+    val SearchBarHeight = 42.dp
+    val FilterChipHeight = 36.dp
+    val AsetCardMinHeight = 62.dp
+    val PocketCardMinHeight = 152.dp
+    val PocketPickerCardMinHeight = 150.dp
+    val PocketIconSize = 54.dp
+    val PocketGridGapH = 16.dp
+    val PocketGridGapV = 18.dp
+    val PromoBannerMinHeight = 60.dp
 
     val BottomBarMinHeight = 66.dp
     val BottomBarIconSize = 29.dp
@@ -96,6 +121,47 @@ fun Modifier.subtleCardShadow(
     spotColor = DompetkuColors.ShadowSubtle,
     clip = false,
 )
+
+/**
+ * Efek tekan halus (mengecil 0.97x saat ditekan lalu memantul kembali) untuk kartu dan tombol.
+ * Patuh pada pengaturan sistem "Hapus animasi" melalui [LocalReduceMotion].
+ */
+@Composable
+fun Modifier.pressScaleClickable(
+    enabled: Boolean = true,
+    pressedScale: Float = 0.97f,
+    role: Role? = null,
+    indication: Indication? = ripple(bounded = true, color = DompetkuColors.Primary),
+    onClick: () -> Unit,
+): Modifier {
+    val reduceMotion = LocalReduceMotion.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled && !reduceMotion) pressedScale else 1f,
+        animationSpec = if (reduceMotion) {
+            spring(stiffness = Spring.StiffnessHigh)
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium,
+            )
+        },
+        label = "press_scale",
+    )
+    return this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            enabled = enabled,
+            interactionSource = interactionSource,
+            indication = indication,
+            role = role,
+            onClick = onClick,
+        )
+}
 
 /**
  * Gradien radial eliptis amber-emas pojok kanan-atas yang menembus area status bar edge-to-edge,

@@ -27,6 +27,11 @@ object DompetkuColors {
     val Divider = Color(0xFFECECEC)
 
     val Promo = Color(0xFFA605AD)
+    val PromoAccent = Color(0xFFC218C9)
+    val CategoryTagPlum = Color(0xFF6B3F7B)
+    val BadgeComingSoonBg = Color(0xFFF9EAF7)
+    val BadgeComingSoonText = Color(0xFF9C1682)
+    val WatermarkLight = Color(0xFFECECEF)
 
     val TextPrimary = Color(0xFF151515)
     val TextHeading = Color(0xFF000000)

@@ -1,0 +1,152 @@
+package id.dompetku.dompetku.core.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import id.dompetku.dompetku.R
+import id.dompetku.dompetku.core.theme.DompetkuColors
+import id.dompetku.dompetku.core.theme.DompetkuDimens
+import id.dompetku.dompetku.core.theme.DompetkuTextStyles
+import id.dompetku.dompetku.core.theme.DompetkuTheme
+import id.dompetku.dompetku.core.theme.LocalReduceMotion
+import id.dompetku.dompetku.core.util.RupiahFormat
+import kotlin.math.roundToLong
+
+/**
+ * Menampilkan nominal Rupiah dengan animasi menghitung naik/turun saat saldo berubah
+ * serta transisi halus saat disembunyikan/ditampilkan via ikon mata (ARSITEKTUR.md bagian 5).
+ */
+@Composable
+fun HideBalanceText(
+    amount: Long,
+    hidden: Boolean,
+    modifier: Modifier = Modifier,
+    style: TextStyle = DompetkuTextStyles.CardHeader,
+    color: Color = DompetkuColors.TextHeading,
+    showEyeToggle: Boolean = false,
+    onToggleHidden: (() -> Unit)? = null,
+    eyeIconSize: Dp = 24.dp,
+    animateFromZeroOnFirstLoad: Boolean = true,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val animatedFloat = remember {
+        Animatable(if (animateFromZeroOnFirstLoad && !reduceMotion && amount > 0L) 0f else amount.toFloat())
+    }
+    var hasInitialized by remember { mutableStateOf(false) }
+
+    LaunchedEffect(amount, reduceMotion) {
+        val target = amount.toFloat()
+        if (reduceMotion || (!animateFromZeroOnFirstLoad && !hasInitialized)) {
+            animatedFloat.snapTo(target)
+        } else {
+            animatedFloat.animateTo(
+                targetValue = target,
+                animationSpec = tween(
+                    durationMillis = 560,
+                    easing = FastOutSlowInEasing,
+                ),
+            )
+        }
+        hasInitialized = true
+    }
+
+    val displayedAmount = animatedFloat.value.roundToLong()
+    val formattedText = RupiahFormat.format(displayedAmount)
+    val maskedText = stringResource(R.string.balance_masked)
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(DompetkuDimens.SpaceXs),
+    ) {
+        AnimatedContent(
+            targetState = hidden,
+            transitionSpec = {
+                if (reduceMotion) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else {
+                    (slideInVertically(tween(180)) { if (targetState) -it / 2 else it / 2 } + fadeIn(tween(180))) togetherWith
+                        (slideOutVertically(tween(140)) { if (targetState) it / 2 else -it / 2 } + fadeOut(tween(140)))
+                }
+            },
+            label = "hide_balance_toggle",
+        ) { isHidden ->
+            Text(
+                text = if (isHidden) maskedText else formattedText,
+                style = style.copy(fontFeatureSettings = "tnum"),
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        if (showEyeToggle && onToggleHidden != null) {
+            val interactionSource = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onToggleHidden,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(
+                        id = if (hidden) R.drawable.ic_eye_open else R.drawable.ic_eye_closed,
+                    ),
+                    contentDescription = stringResource(
+                        if (hidden) R.string.cd_show_balance else R.string.cd_hide_balance,
+                    ),
+                    modifier = Modifier.size(eyeIconSize),
+                )
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HideBalanceTextPreview() {
+    DompetkuTheme {
+        HideBalanceText(
+            amount = 12_665_045L,
+            hidden = false,
+            showEyeToggle = true,
+            onToggleHidden = {},
+        )
+    }
+}

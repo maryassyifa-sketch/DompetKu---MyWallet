@@ -1,12 +1,16 @@
 package id.dompetku.dompetku.core.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,21 +20,36 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import id.dompetku.dompetku.R
 import id.dompetku.dompetku.core.theme.DompetkuColors
@@ -38,6 +57,7 @@ import id.dompetku.dompetku.core.theme.DompetkuDimens
 import id.dompetku.dompetku.core.theme.DompetkuRadii
 import id.dompetku.dompetku.core.theme.DompetkuTextStyles
 import id.dompetku.dompetku.core.theme.DompetkuTheme
+import id.dompetku.dompetku.core.theme.LocalReduceMotion
 import id.dompetku.dompetku.core.theme.softCardShadow
 
 /**
@@ -179,25 +199,32 @@ fun ErrorBanner(
 fun LoadingStateSkeleton(
     modifier: Modifier = Modifier,
 ) {
-    val transition = rememberInfiniteTransition(label = "shimmer_transition")
-    val shimmerOffset by transition.animateFloat(
-        initialValue = -300f,
-        targetValue = 900f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1100, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "shimmer_offset",
-    )
-    val shimmerBrush = Brush.linearGradient(
-        colors = listOf(
-            DompetkuColors.ShimmerBase,
-            DompetkuColors.ShimmerHighlight,
-            DompetkuColors.ShimmerBase,
-        ),
-        start = Offset(shimmerOffset, 0f),
-        end = Offset(shimmerOffset + 260f, 160f),
-    )
+    val reduceMotion = LocalReduceMotion.current
+    val shimmerBrush = if (reduceMotion) {
+        Brush.linearGradient(
+            colors = listOf(DompetkuColors.ShimmerBase, DompetkuColors.ShimmerBase),
+        )
+    } else {
+        val transition = rememberInfiniteTransition(label = "shimmer_transition")
+        val shimmerOffset by transition.animateFloat(
+            initialValue = -300f,
+            targetValue = 900f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1100, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "shimmer_offset",
+        )
+        Brush.linearGradient(
+            colors = listOf(
+                DompetkuColors.ShimmerBase,
+                DompetkuColors.ShimmerHighlight,
+                DompetkuColors.ShimmerBase,
+            ),
+            start = Offset(shimmerOffset, 0f),
+            end = Offset(shimmerOffset + 260f, 160f),
+        )
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -242,6 +269,246 @@ fun LoadingStateSkeleton(
             color = DompetkuColors.TextSecondary,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
+    }
+}
+
+/**
+ * Animasi centang Canvas progresif (PathMeasure + lingkaran pegas) untuk konfirmasi sukses
+ * (pembuatan dompet, catat transaksi, dan transfer). Patuh pada [LocalReduceMotion].
+ */
+@Composable
+fun SuccessCheckmarkBadge(
+    modifier: Modifier = Modifier,
+    size: Dp = 76.dp,
+    circleColor: Color = DompetkuColors.Income,
+    checkColor: Color = DompetkuColors.Surface,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val circleScale = remember { Animatable(if (reduceMotion) 1f else 0.4f) }
+    val checkProgress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+
+    LaunchedEffect(Unit) {
+        if (!reduceMotion) {
+            circleScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+            checkProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 360),
+            )
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                scaleX = circleScale.value
+                scaleY = circleScale.value
+            }
+            .clip(CircleShape)
+            .background(circleColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(size * 0.56f)) {
+            val path = Path().apply {
+                moveTo(this@Canvas.size.width * 0.14f, this@Canvas.size.height * 0.52f)
+                lineTo(this@Canvas.size.width * 0.40f, this@Canvas.size.height * 0.78f)
+                lineTo(this@Canvas.size.width * 0.86f, this@Canvas.size.height * 0.24f)
+            }
+            val measure = PathMeasure().apply { setPath(path, false) }
+            val drawn = Path()
+            measure.getSegment(0f, measure.length * checkProgress.value, drawn, true)
+            drawPath(
+                path = drawn,
+                color = checkColor,
+                style = Stroke(
+                    width = 4.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * Bottom sheet konsisten untuk semua fitur "Segera hadir" di luar MVP (ARSITEKTUR.md K7).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ComingSoonBottomSheet(
+    title: String,
+    description: String,
+    onDismiss: () -> Unit,
+    secondaryActionLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = DompetkuColors.Surface,
+        shape = DompetkuRadii.BottomSheetTop,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(
+                    horizontal = DompetkuDimens.SpaceXl,
+                    vertical = DompetkuDimens.SpaceMd,
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(DompetkuRadii.Pill)
+                    .background(DompetkuColors.BadgeComingSoonBg)
+                    .padding(horizontal = DompetkuDimens.SpaceMd, vertical = 6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.badge_coming_soon),
+                    style = DompetkuTextStyles.PillLabel,
+                    color = DompetkuColors.BadgeComingSoonText,
+                )
+            }
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
+            Text(
+                text = title,
+                style = DompetkuTextStyles.PinTitle,
+                color = DompetkuColors.TextHeading,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceXs))
+            Text(
+                text = description,
+                style = DompetkuTextStyles.InputBody,
+                color = DompetkuColors.TextMuted,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
+            if (secondaryActionLabel != null && onSecondaryAction != null) {
+                PrimaryButton(
+                    text = secondaryActionLabel,
+                    onClick = {
+                        onDismiss()
+                        onSecondaryAction()
+                    },
+                )
+                Spacer(modifier = Modifier.height(DompetkuDimens.SpaceXs))
+                SecondaryPillButton(
+                    text = stringResource(R.string.action_understood),
+                    onClick = onDismiss,
+                )
+            } else {
+                PrimaryButton(
+                    text = stringResource(R.string.action_understood),
+                    onClick = onDismiss,
+                )
+            }
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
+        }
+    }
+}
+
+/**
+ * Bottom sheet konfirmasi sukses dengan animasi centang Canvas + baris ringkasan.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ActionSuccessSheet(
+    title: String,
+    subtitle: String,
+    details: List<Pair<String, String>>,
+    primaryButtonText: String,
+    onPrimaryClick: () -> Unit,
+    onDismiss: () -> Unit,
+    secondaryButtonText: String? = null,
+    onSecondaryClick: (() -> Unit)? = null,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = DompetkuColors.Surface,
+        shape = DompetkuRadii.BottomSheetTop,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(
+                    horizontal = DompetkuDimens.SpaceXl,
+                    vertical = DompetkuDimens.SpaceMd,
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SuccessCheckmarkBadge()
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
+            Text(
+                text = title,
+                style = DompetkuTextStyles.PinTitle,
+                color = DompetkuColors.TextHeading,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceXxs))
+            Text(
+                text = subtitle,
+                style = DompetkuTextStyles.PocketSubtitle,
+                color = DompetkuColors.TextMuted,
+                textAlign = TextAlign.Center,
+            )
+            if (details.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(DompetkuRadii.CardMedium)
+                        .background(DompetkuColors.Background)
+                        .padding(DompetkuDimens.SpaceMd),
+                    verticalArrangement = Arrangement.spacedBy(DompetkuDimens.SpaceXs),
+                ) {
+                    details.forEach { (label, value) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = label,
+                                style = DompetkuTextStyles.PocketSubtitle,
+                                color = DompetkuColors.TextSecondary,
+                            )
+                            Spacer(modifier = Modifier.width(DompetkuDimens.SpaceSm))
+                            Text(
+                                text = value,
+                                style = DompetkuTextStyles.PocketBalance,
+                                color = DompetkuColors.TextPrimary,
+                                textAlign = TextAlign.End,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
+            PrimaryButton(
+                text = primaryButtonText,
+                onClick = onPrimaryClick,
+            )
+            if (secondaryButtonText != null && onSecondaryClick != null) {
+                Spacer(modifier = Modifier.height(DompetkuDimens.SpaceXs))
+                SecondaryPillButton(
+                    text = secondaryButtonText,
+                    onClick = onSecondaryClick,
+                )
+            }
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
+        }
     }
 }
 

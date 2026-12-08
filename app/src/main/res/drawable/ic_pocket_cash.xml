@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Custom flat-stroke cash banknotes -->
+    <path
+        android:fillColor="#E8F7EE"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10,13 L38,13 C39.7,13 41,14.3 41,16 L41,30 C41,31.7 39.7,33 38,33 L10,33 C8.3,33 7,31.7 7,30 L7,16 C7,14.3 8.3,13 10,13 Z" />
+    <path
+        android:fillColor="#1E9E5A"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M11,17 L37,17 L37,29 L11,29 Z" />
+    <path
+        android:fillColor="#FFCE38"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.0"
+        android:pathData="M24,18.5 A4.5,4.5 0 1,0 24,27.5 A4.5,4.5 0 1,0 24,18.5 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M11,37 L37,37" />
+</vector>

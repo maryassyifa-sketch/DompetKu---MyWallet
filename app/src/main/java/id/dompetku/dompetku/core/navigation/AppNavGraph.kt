@@ -1,8 +1,15 @@
 package id.dompetku.dompetku.core.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,13 +35,16 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import id.dompetku.dompetku.R
 import id.dompetku.dompetku.core.theme.DompetkuColors
 import id.dompetku.dompetku.core.theme.DompetkuDimens
+import id.dompetku.dompetku.core.theme.LocalReduceMotion
 import id.dompetku.dompetku.core.theme.amberHeaderGlow
 import id.dompetku.dompetku.core.ui.MainScaffold
 import id.dompetku.dompetku.feature.auth.AuthNavEvent
@@ -47,7 +57,13 @@ import id.dompetku.dompetku.feature.pin.CreatePinScreen
 import id.dompetku.dompetku.feature.pin.EnterPinScreen
 import id.dompetku.dompetku.feature.pin.PinNavEvent
 import id.dompetku.dompetku.feature.pin.PinViewModel
+import id.dompetku.dompetku.feature.pockets.CreatePocketPickerScreen
+import id.dompetku.dompetku.feature.pockets.LinkProviderFormScreen
+import id.dompetku.dompetku.feature.pockets.LinkProviderScreen
+import id.dompetku.dompetku.feature.pockets.PocketDetailScreen
+import id.dompetku.dompetku.feature.pockets.PocketFormScreen
 import id.dompetku.dompetku.feature.pockets.PocketsScreen
+import id.dompetku.dompetku.feature.pockets.PocketsViewModel
 import id.dompetku.dompetku.feature.profile.ProfileScreen
 import id.dompetku.dompetku.feature.transactions.TransactionsScreen
 
@@ -55,16 +71,19 @@ import id.dompetku.dompetku.feature.transactions.TransactionsScreen
  * NavHost utama dengan aturan redirect sesuai ARSITEKTUR.md bagian 1 & 4:
  * 1. Belum login -> login
  * 2. Sudah login, belum ada PIN di perangkat -> pin/create
- * 3. Sudah login, ada PIN, sesi terkunci (termasuk > 60 detik di background) -> pin/enter
+ * 3. Sudah login, ada PIN, sesi terkunci (termasuk >= 60 detik di background) -> pin/enter
  * 4. Selainnya -> tab utama (Beranda · Dompet · Transaksi · Kartu · Profile)
  */
 @Composable
 fun AppNavGraph(
     authViewModel: AuthViewModel = hiltViewModel(),
     pinViewModel: PinViewModel = hiltViewModel(),
+    pocketsViewModel: PocketsViewModel = hiltViewModel(),
 ) {
     val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
     val pinUiState by pinViewModel.uiState.collectAsStateWithLifecycle()
+    val pocketsUiState by pocketsViewModel.uiState.collectAsStateWithLifecycle()
+    val reduceMotion = LocalReduceMotion.current
 
     // Tunggu pembacaan awal status PIN dari DataStore agar tidak terjadi kedipan layar.
     val resolvedHasPin = pinUiState.hasPin
@@ -126,7 +145,7 @@ fun AppNavGraph(
                     val activeRoute = navController.currentBackStackEntry?.destination?.route
                     if (activeRoute == Routes.PIN_ENTER) {
                         val previousRoute = navController.previousBackStackEntry?.destination?.route
-                        if (previousRoute != null && previousRoute in Routes.bottomTabRoutes) {
+                        if (previousRoute != null && previousRoute != Routes.LOGIN && previousRoute != Routes.LOGIN_OTP) {
                             navController.popBackStack()
                         } else {
                             navController.navigate(Routes.HOME) {
@@ -182,7 +201,6 @@ fun AppNavGraph(
                 }
             }
 
-            // Cegah kedipan ke CreatePinScreen saat proses keluar paksa / Lupa PIN sedang berjalan.
             pinUiState.isSigningOut -> Unit
 
             !resolvedHasPin -> {
@@ -197,7 +215,7 @@ fun AppNavGraph(
 
             pinUiState.isLocked -> {
                 if (liveRoute != Routes.PIN_ENTER) {
-                    if (liveRoute in Routes.bottomTabRoutes) {
+                    if (liveRoute != Routes.LOGIN && liveRoute != Routes.LOGIN_OTP && liveRoute != Routes.PIN_CREATE) {
                         navController.navigate(Routes.PIN_ENTER) {
                             launchSingleTop = true
                         }
@@ -213,7 +231,7 @@ fun AppNavGraph(
             else -> {
                 if (liveRoute == Routes.PIN_ENTER) {
                     val previousRoute = navController.previousBackStackEntry?.destination?.route
-                    if (previousRoute != null && previousRoute in Routes.bottomTabRoutes) {
+                    if (previousRoute != null && previousRoute != Routes.LOGIN && previousRoute != Routes.LOGIN_OTP) {
                         navController.popBackStack()
                     } else {
                         navController.navigate(Routes.HOME) {
@@ -232,6 +250,41 @@ fun AppNavGraph(
                 }
             }
         }
+    }
+
+    val tabFadeEnter: EnterTransition = if (reduceMotion) EnterTransition.None else fadeIn(tween(180))
+    val tabFadeExit: ExitTransition = if (reduceMotion) ExitTransition.None else fadeOut(tween(160))
+
+    val pushEnter: EnterTransition = if (reduceMotion) {
+        EnterTransition.None
+    } else {
+        slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(220))
+    }
+    val pushExit: ExitTransition = if (reduceMotion) {
+        ExitTransition.None
+    } else {
+        slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 6 } + fadeOut(tween(180))
+    }
+    val popEnter: EnterTransition = if (reduceMotion) {
+        EnterTransition.None
+    } else {
+        slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200))
+    }
+    val popExit: ExitTransition = if (reduceMotion) {
+        ExitTransition.None
+    } else {
+        slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 3 } + fadeOut(tween(180))
+    }
+
+    val modalEnter: EnterTransition = if (reduceMotion) {
+        EnterTransition.None
+    } else {
+        slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(220))
+    }
+    val modalPopExit: ExitTransition = if (reduceMotion) {
+        ExitTransition.None
+    } else {
+        slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(180))
     }
 
     MainScaffold(
@@ -256,10 +309,10 @@ fun AppNavGraph(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            enterTransition = { fadeIn(animationSpec = tween(durationMillis = 180)) },
-            exitTransition = { fadeOut(animationSpec = tween(durationMillis = 180)) },
-            popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 180)) },
-            popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 180)) },
+            enterTransition = { tabFadeEnter },
+            exitTransition = { tabFadeExit },
+            popEnterTransition = { tabFadeEnter },
+            popExitTransition = { tabFadeExit },
         ) {
             composable(Routes.LOGIN) {
                 LoginScreen(
@@ -270,7 +323,13 @@ fun AppNavGraph(
                     onRetrySetupClick = authViewModel::retryProfileSetup,
                 )
             }
-            composable(Routes.LOGIN_OTP) {
+            composable(
+                route = Routes.LOGIN_OTP,
+                enterTransition = { pushEnter },
+                exitTransition = { pushExit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { popExit },
+            ) {
                 OtpScreen(
                     uiState = authUiState,
                     onOtpChanged = authViewModel::onOtpCodeChanged,
@@ -307,8 +366,224 @@ fun AppNavGraph(
                     onConfirmForgotPin = pinViewModel::confirmForgotPin,
                 )
             }
+
+            // Tab 1: Beranda (M6)
             composable(Routes.HOME) { HomeScreen() }
-            composable(Routes.POCKETS) { PocketsScreen() }
+
+            // Tab 2: Dompet (M3)
+            composable(Routes.POCKETS) {
+                PocketsScreen(
+                    uiState = pocketsUiState,
+                    onSearchQueryChanged = pocketsViewModel::onSearchQueryChanged,
+                    onFilterSelected = pocketsViewModel::onFilterSelected,
+                    onToggleHideBalance = pocketsViewModel::toggleHideBalance,
+                    onAddPocketClick = {
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.POCKETS_NEW)
+                    },
+                    onLinkProviderClick = {
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.POCKETS_LINK)
+                    },
+                    onLinkSpecificProviderClick = { providerId ->
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.pocketLinkForm(providerId))
+                    },
+                    onPocketClick = { pocketId ->
+                        navController.navigate(Routes.pocketDetail(pocketId))
+                    },
+                    onRestorePocket = pocketsViewModel::restorePocket,
+                    onOpenHistoryClick = {
+                        navController.navigate(Routes.TRANSACTIONS) {
+                            popUpTo(Routes.HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onRetry = pocketsViewModel::startObservingPockets,
+                    onConsumeArchivedNotice = pocketsViewModel::consumeArchivedNotice,
+                )
+            }
+
+            // M3: Pemilih "Buat Dompet Baru" (Modal naik dari bawah)
+            composable(
+                route = Routes.POCKETS_NEW,
+                enterTransition = { modalEnter },
+                exitTransition = { pushExit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { modalPopExit },
+            ) {
+                CreatePocketPickerScreen(
+                    onBackClick = { navController.popBackStack() },
+                    onSelectFormType = { typeArg ->
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.pocketForm(typeArg))
+                    },
+                    onSelectLinkProvider = {
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.POCKETS_LINK)
+                    },
+                )
+            }
+
+            // M3: Form Buat Dompet Baru (Bayar / Nabung / Tunai)
+            composable(
+                route = Routes.POCKETS_FORM,
+                arguments = listOf(navArgument("type") { type = NavType.StringType }),
+                enterTransition = { pushEnter },
+                exitTransition = { pushExit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { popExit },
+            ) { entry ->
+                val formTypeArg = entry.arguments?.getString("type") ?: PocketsViewModel.FORM_TYPE_REGULAR
+                PocketFormScreen(
+                    uiState = pocketsUiState,
+                    formTypeArg = formTypeArg,
+                    editPocketId = null,
+                    onBackClick = {
+                        pocketsViewModel.clearFormState()
+                        navController.popBackStack()
+                    },
+                    onCreatePocket = pocketsViewModel::createPocket,
+                    onUpdatePocket = pocketsViewModel::updatePocket,
+                    onSuccessDismissed = {
+                        pocketsViewModel.clearFormState()
+                        navController.popBackStack(Routes.POCKETS, inclusive = false)
+                    },
+                )
+            }
+
+            // M3: Form Ubah Dompet
+            composable(
+                route = Routes.POCKETS_EDIT,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                enterTransition = { pushEnter },
+                exitTransition = { pushExit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { popExit },
+            ) { entry ->
+                val editPocketId = entry.arguments?.getString("id")
+                PocketFormScreen(
+                    uiState = pocketsUiState,
+                    formTypeArg = PocketsViewModel.FORM_TYPE_REGULAR,
+                    editPocketId = editPocketId,
+                    onBackClick = {
+                        pocketsViewModel.clearFormState()
+                        navController.popBackStack()
+                    },
+                    onCreatePocket = pocketsViewModel::createPocket,
+                    onUpdatePocket = pocketsViewModel::updatePocket,
+                    onSuccessDismissed = {
+                        pocketsViewModel.clearFormState()
+                        navController.popBackStack()
+                    },
+                )
+            }
+
+            // M3: Katalog Hubungkan Provider
+            composable(
+                route = Routes.POCKETS_LINK,
+                enterTransition = { pushEnter },
+                exitTransition = { pushExit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { popExit },
+            ) {
+                LinkProviderScreen(
+                    uiState = pocketsUiState,
+                    onBackClick = { navController.popBackStack() },
+                    onSelectProvider = { providerId ->
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.pocketLinkForm(providerId))
+                    },
+                    onRetry = pocketsViewModel::startObservingPockets,
+                )
+            }
+
+            // M3: Form Hubungkan Provider Spesifik (Mode Manual)
+            composable(
+                route = Routes.POCKETS_LINK_FORM,
+                arguments = listOf(navArgument("providerId") { type = NavType.StringType }),
+                enterTransition = { pushEnter },
+                exitTransition = { pushExit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { popExit },
+            ) { entry ->
+                val providerId = entry.arguments?.getString("providerId").orEmpty()
+                LinkProviderFormScreen(
+                    uiState = pocketsUiState,
+                    providerId = providerId,
+                    onBackClick = {
+                        pocketsViewModel.clearFormState()
+                        navController.popBackStack()
+                    },
+                    onSubmitLink = pocketsViewModel::linkProvider,
+                    onSuccessDismissed = {
+                        pocketsViewModel.clearFormState()
+                        navController.popBackStack(Routes.POCKETS, inclusive = false)
+                    },
+                )
+            }
+
+            // M3: Detail Dompet
+            composable(
+                route = Routes.POCKET_DETAIL,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                enterTransition = { pushEnter },
+                exitTransition = { pushExit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { popExit },
+            ) { entry ->
+                val pocketId = entry.arguments?.getString("id").orEmpty()
+                PocketDetailScreen(
+                    pocketId = pocketId,
+                    uiState = pocketsUiState,
+                    transactions = emptyList(),
+                    isLoadingTransactions = false,
+                    onBackClick = { navController.popBackStack() },
+                    onToggleHideBalance = pocketsViewModel::toggleHideBalance,
+                    onEditPocketClick = { id ->
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.pocketEdit(id))
+                    },
+                    onArchivePocketConfirmed = { pocket ->
+                        pocketsViewModel.archivePocket(pocket) {
+                            navController.popBackStack(Routes.POCKETS, inclusive = false)
+                        }
+                    },
+                    onAddIncomeClick = {
+                        navController.navigate(Routes.TRANSACTIONS) {
+                            popUpTo(Routes.HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onAddExpenseClick = {
+                        navController.navigate(Routes.TRANSACTIONS) {
+                            popUpTo(Routes.HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onTransferClick = {
+                        navController.navigate(Routes.TRANSACTIONS) {
+                            popUpTo(Routes.HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onSeeAllHistoryClick = {
+                        navController.navigate(Routes.TRANSACTIONS) {
+                            popUpTo(Routes.HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onTransactionClick = {},
+                    onRetry = pocketsViewModel::startObservingPockets,
+                )
+            }
+
+            // Tab 3, 4, 5
             composable(Routes.TRANSACTIONS) { TransactionsScreen() }
             composable(Routes.CARDS) { CardsScreen() }
             composable(Routes.PROFILE) { ProfileScreen() }
