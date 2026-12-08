@@ -66,11 +66,11 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 | `PocketDetailScreen` (`pockets/{id}`) | Tombol `←` | `popBackStack()` | Slide Horizontal (Pop) | Selesai (M3) |
 | `PocketDetailScreen` | Ikon `•••` (kanan atas) | Bottom Sheet aksi: `Ubah Dompet` (`pockets/edit/{id}`) & `Arsipkan Dompet` (non-primary) | Bottom Sheet naik pegas + dialog konfirmasi | Selesai (M3) |
 | `PocketDetailScreen` | Ikon Mata pada saldo | Toggle tampil/sembunyi saldo | Slide vertikal + fade | Selesai (M3) |
-| `PocketDetailScreen` | Pil `Pemasukan` | `transactions/add/income?pocketId={id}` | Press scale + Modal Vertikal | Direncanakan (M4) |
-| `PocketDetailScreen` | Pil `Pengeluaran` | `transactions/add/expense?pocketId={id}` | Press scale + Modal Vertikal | Direncanakan (M4) |
+| `PocketDetailScreen` | Pil `Pemasukan` | `transactions/add/income?pocketId={id}` | Press scale + Modal Vertikal | Selesai (M4) |
+| `PocketDetailScreen` | Pil `Pengeluaran` | `transactions/add/expense?pocketId={id}` | Press scale + Modal Vertikal | Selesai (M4) |
 | `PocketDetailScreen` | Pil `Transfer` | `transactions/transfer?fromPocketId={id}` | Press scale + Modal Vertikal | Direncanakan (M5) |
-| `PocketDetailScreen` | Baris `TransactionRow` | Bottom Sheet detail transaksi | Press scale + Bottom Sheet naik pegas | Direncanakan (M4) |
-| `PocketDetailScreen` | Tautan `Lihat Semua` (riwayat) | `transactions/history?pocketId={id}` | Slide Horizontal (Push) | Direncanakan (M4) |
+| `PocketDetailScreen` | Baris `TransactionRow` | Bottom Sheet detail transaksi | Press scale + Bottom Sheet naik pegas | Selesai (M4) |
+| `PocketDetailScreen` | Tautan `Lihat Semua` (riwayat) | `transactions/history?pocketId={id}` | Slide Horizontal (Push) | Selesai (M4) |
 
 ---
 
@@ -78,20 +78,20 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 
 | Layar Asal | Elemen | Tujuan (Route / Aksi) | Animasi Transisi | Status |
 |---|---|---|---|---|
-| `TransactionsScreen` (sementara Sesi 2; tampilan referensi penuh di M6) | Tombol `Catat Pemasukan` | `transactions/add/income` | Press scale + Modal Vertikal | Direncanakan (M4) |
-| `TransactionsScreen` | Tombol `Catat Pengeluaran` | `transactions/add/expense` | Press scale + Modal Vertikal | Direncanakan (M4) |
+| `TransactionsScreen` (sementara Sesi 2; tampilan referensi penuh di M6) | Tombol `Catat Pemasukan` | `transactions/add/income` | Press scale + Modal Vertikal | Selesai (M4) |
+| `TransactionsScreen` | Tombol `Catat Pengeluaran` | `transactions/add/expense` | Press scale + Modal Vertikal | Selesai (M4) |
 | `TransactionsScreen` | Tombol `Transfer Antar Dompet` | `transactions/transfer` | Press scale + Modal Vertikal | Direncanakan (M5) |
-| `TransactionsScreen` | Tombol `Riwayat Transaksi` | `transactions/history` | Press scale + Slide Horizontal (Push) | Direncanakan (M4) |
-| `AddTransactionScreen` (`transactions/add/{type}`) | Tombol `←` | `popBackStack()` | Modal Vertikal (turun) | Direncanakan (M4) |
-| `AddTransactionScreen` | Switch `Pengeluaran` / `Pemasukan` | Ubah jenis transaksi & daftar kategori | `animateColorAsState` + crossfade kategori | Direncanakan (M4) |
-| `AddTransactionScreen` | Input Nominal + Chip cepat `+10rb` / `+50rb` / `+100rb` / `+500rb` | Tambah & format Rupiah otomatis + pratinjau saldo akhir | Press scale + hitung saldo pratinjau | Direncanakan (M4) |
-| `AddTransactionScreen` | Kartu Pemilih Dompet | Bottom Sheet daftar dompet aktif | Bottom Sheet naik pegas + scrim | Direncanakan (M4) |
-| `AddTransactionScreen` | Chip Kategori (8 keluar / 4 masuk) | Pilih `categoryKey` | Press scale + border amber | Direncanakan (M4) |
-| `AddTransactionScreen` | Baris Tanggal & Waktu | Material3 `DatePickerDialog` | Dialog fade | Direncanakan (M4) |
-| `AddTransactionScreen` | Tombol `Simpan Pengeluaran` / `Simpan Pemasukan` | `db.runTransaction` → Bottom Sheet centang sukses (`Selesai` / `Catat Lagi`) | Loading → centang tombol + Canvas centang sukses; shake jika saldo kurang/invalid | Direncanakan (M4) |
-| `TransactionHistoryScreen` (`transactions/history`) | Tombol `←` | `popBackStack()` | Slide Horizontal (Pop) | Direncanakan (M4) |
-| `TransactionHistoryScreen` | Kolom cari, chip tipe (`Semua`/`Pemasukan`/`Pengeluaran`/`Transfer`), chip Dompet | Filter daftar transaksi secara real-time | `animateItem()` pada daftar | Direncanakan (M4) |
-| `TransactionHistoryScreen` | Baris `TransactionRow` | Bottom Sheet detail transaksi (nominal, dompet, kategori, waktu, catatan) | Press scale + Bottom Sheet naik pegas | Direncanakan (M4) |
+| `TransactionsScreen` | Tombol `Riwayat Transaksi` | `transactions/history` | Press scale + Slide Horizontal (Push) | Selesai (M4) |
+| `AddTransactionScreen` (`transactions/add/{type}`) | Tombol `←` | `popBackStack()` | Modal Vertikal (turun) | Selesai (M4) |
+| `AddTransactionScreen` | Switch `Pengeluaran` / `Pemasukan` | Ubah jenis transaksi & daftar kategori | `animateColorAsState` + crossfade kategori | Selesai (M4) |
+| `AddTransactionScreen` | Input Nominal + Chip cepat `+10rb` / `+50rb` / `+100rb` / `+500rb` | Tambah & format Rupiah otomatis + pratinjau saldo akhir | Press scale + hitung saldo pratinjau | Selesai (M4) |
+| `AddTransactionScreen` | Kartu Pemilih Dompet | Bottom Sheet daftar dompet aktif | Bottom Sheet naik pegas + scrim | Selesai (M4) |
+| `AddTransactionScreen` | Chip Kategori (8 keluar / 4 masuk) | Pilih `categoryKey` | Press scale + border amber | Selesai (M4) |
+| `AddTransactionScreen` | Baris Tanggal & Waktu | Material3 `DatePickerDialog` | Dialog fade | Selesai (M4) |
+| `AddTransactionScreen` | Tombol `Simpan Pengeluaran` / `Simpan Pemasukan` | `db.runTransaction` → Bottom Sheet centang sukses (`Selesai` / `Catat Lagi`) | Loading → centang tombol + Canvas centang sukses; shake jika saldo kurang/invalid | Selesai (M4) |
+| `TransactionHistoryScreen` (`transactions/history`) | Tombol `←` | `popBackStack()` | Slide Horizontal (Pop) | Selesai (M4) |
+| `TransactionHistoryScreen` | Kolom cari, chip tipe (`Semua`/`Pemasukan`/`Pengeluaran`/`Transfer`), chip Dompet | Filter daftar transaksi secara real-time | `animateItem()` pada daftar | Selesai (M4) |
+| `TransactionHistoryScreen` | Baris `TransactionRow` | Bottom Sheet detail transaksi (nominal, dompet, kategori, waktu, catatan) | Press scale + Bottom Sheet naik pegas | Selesai (M4) |
 | `TransferScreen` (`transactions/transfer`) | Tombol `←` | `popBackStack()` | Modal Vertikal (turun) | Direncanakan (M5) |
 | `TransferScreen` | Kartu `Dari Dompet` / `Ke Dompet` | Bottom Sheet pilih dompet (mencegah dompet sama) | Bottom Sheet naik pegas + scrim | Direncanakan (M5) |
 | `TransferScreen` | Tombol Tukar (`⇅`) | Tukar dompet asal & tujuan | Rotasi 180° + press scale | Direncanakan (M5) |

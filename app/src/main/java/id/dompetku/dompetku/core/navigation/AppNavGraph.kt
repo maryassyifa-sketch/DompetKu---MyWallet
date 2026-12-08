@@ -64,8 +64,12 @@ import id.dompetku.dompetku.feature.pockets.PocketDetailScreen
 import id.dompetku.dompetku.feature.pockets.PocketFormScreen
 import id.dompetku.dompetku.feature.pockets.PocketsScreen
 import id.dompetku.dompetku.feature.pockets.PocketsViewModel
+import id.dompetku.dompetku.data.model.TransactionEntry
 import id.dompetku.dompetku.feature.profile.ProfileScreen
+import id.dompetku.dompetku.feature.transactions.AddTransactionScreen
+import id.dompetku.dompetku.feature.transactions.TransactionHistoryScreen
 import id.dompetku.dompetku.feature.transactions.TransactionsScreen
+import id.dompetku.dompetku.feature.transactions.TransactionsViewModel
 
 /**
  * NavHost utama dengan aturan redirect sesuai ARSITEKTUR.md bagian 1 & 4:
@@ -79,10 +83,12 @@ fun AppNavGraph(
     authViewModel: AuthViewModel = hiltViewModel(),
     pinViewModel: PinViewModel = hiltViewModel(),
     pocketsViewModel: PocketsViewModel = hiltViewModel(),
+    transactionsViewModel: TransactionsViewModel = hiltViewModel(),
 ) {
     val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
     val pinUiState by pinViewModel.uiState.collectAsStateWithLifecycle()
     val pocketsUiState by pocketsViewModel.uiState.collectAsStateWithLifecycle()
+    val transactionsUiState by transactionsViewModel.uiState.collectAsStateWithLifecycle()
     val reduceMotion = LocalReduceMotion.current
 
     // Tunggu pembacaan awal status PIN dari DataStore agar tidak terjadi kedipan layar.
@@ -394,11 +400,7 @@ fun AppNavGraph(
                     },
                     onRestorePocket = pocketsViewModel::restorePocket,
                     onOpenHistoryClick = {
-                        navController.navigate(Routes.TRANSACTIONS) {
-                            popUpTo(Routes.HOME) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                        navController.navigate(Routes.transactionHistory())
                     },
                     onRetry = pocketsViewModel::startObservingPockets,
                     onConsumeArchivedNotice = pocketsViewModel::consumeArchivedNotice,
@@ -524,7 +526,7 @@ fun AppNavGraph(
                 )
             }
 
-            // M3: Detail Dompet
+            // M3: Detail Dompet (terhubung ke transaksi real-time M4)
             composable(
                 route = Routes.POCKET_DETAIL,
                 arguments = listOf(navArgument("id") { type = NavType.StringType }),
@@ -534,11 +536,15 @@ fun AppNavGraph(
                 popExitTransition = { popExit },
             ) { entry ->
                 val pocketId = entry.arguments?.getString("id").orEmpty()
+                val pocketTransactions = remember(pocketId, transactionsUiState.transactions) {
+                    transactionsUiState.transactionsForPocket(pocketId)
+                }
                 PocketDetailScreen(
                     pocketId = pocketId,
                     uiState = pocketsUiState,
-                    transactions = emptyList(),
-                    isLoadingTransactions = false,
+                    transactions = pocketTransactions,
+                    pocketNames = transactionsUiState.pocketNamesMap,
+                    isLoadingTransactions = transactionsUiState.isLoading,
                     onBackClick = { navController.popBackStack() },
                     onToggleHideBalance = pocketsViewModel::toggleHideBalance,
                     onEditPocketClick = { id ->
@@ -550,19 +556,13 @@ fun AppNavGraph(
                             navController.popBackStack(Routes.POCKETS, inclusive = false)
                         }
                     },
-                    onAddIncomeClick = {
-                        navController.navigate(Routes.TRANSACTIONS) {
-                            popUpTo(Routes.HOME) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                    onAddIncomeClick = { id ->
+                        transactionsViewModel.resetFormState()
+                        navController.navigate(Routes.addTransaction(TransactionEntry.TYPE_INCOME, id))
                     },
-                    onAddExpenseClick = {
-                        navController.navigate(Routes.TRANSACTIONS) {
-                            popUpTo(Routes.HOME) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                    onAddExpenseClick = { id ->
+                        transactionsViewModel.resetFormState()
+                        navController.navigate(Routes.addTransaction(TransactionEntry.TYPE_EXPENSE, id))
                     },
                     onTransferClick = {
                         navController.navigate(Routes.TRANSACTIONS) {
@@ -571,20 +571,104 @@ fun AppNavGraph(
                             restoreState = true
                         }
                     },
-                    onSeeAllHistoryClick = {
-                        navController.navigate(Routes.TRANSACTIONS) {
-                            popUpTo(Routes.HOME) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                    onSeeAllHistoryClick = { id ->
+                        navController.navigate(Routes.transactionHistory(id))
                     },
-                    onTransactionClick = {},
-                    onRetry = pocketsViewModel::startObservingPockets,
+                    onRetry = {
+                        pocketsViewModel.startObservingPockets()
+                        transactionsViewModel.startObserving()
+                    },
                 )
             }
 
-            // Tab 3, 4, 5
-            composable(Routes.TRANSACTIONS) { TransactionsScreen() }
+            // Tab 3: Transaksi (pintu masuk M4-M5; tampilan grid referensi penuh di M6)
+            composable(Routes.TRANSACTIONS) {
+                TransactionsScreen(
+                    onAddExpenseClick = {
+                        transactionsViewModel.resetFormState()
+                        navController.navigate(Routes.addTransaction(TransactionEntry.TYPE_EXPENSE))
+                    },
+                    onAddIncomeClick = {
+                        transactionsViewModel.resetFormState()
+                        navController.navigate(Routes.addTransaction(TransactionEntry.TYPE_INCOME))
+                    },
+                    onTransferClick = {
+                        navController.navigate(Routes.transactionHistory())
+                    },
+                    onOpenHistoryClick = {
+                        navController.navigate(Routes.transactionHistory())
+                    },
+                )
+            }
+
+            // M4: Catat Pemasukan / Pengeluaran (Modal naik dari bawah)
+            composable(
+                route = Routes.TRANSACTIONS_ADD,
+                arguments = listOf(
+                    navArgument("type") { type = NavType.StringType },
+                    navArgument("pocketId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+                enterTransition = { modalEnter },
+                exitTransition = { pushExit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { modalPopExit },
+            ) { entry ->
+                val typeArg = entry.arguments?.getString("type") ?: TransactionEntry.TYPE_EXPENSE
+                val pocketIdArg = entry.arguments?.getString("pocketId")
+                AddTransactionScreen(
+                    initialType = typeArg,
+                    initialPocketId = pocketIdArg,
+                    uiState = transactionsUiState,
+                    onBackClick = {
+                        transactionsViewModel.resetFormState()
+                        navController.popBackStack()
+                    },
+                    onClearError = transactionsViewModel::clearFormError,
+                    onSubmit = transactionsViewModel::submitIncomeOrExpense,
+                    onSuccessDone = {
+                        transactionsViewModel.resetFormState()
+                        navController.popBackStack()
+                    },
+                    onAddAnother = transactionsViewModel::resetFormState,
+                    onCreatePocketClick = {
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.POCKETS_NEW)
+                    },
+                    onRetryLoad = transactionsViewModel::startObserving,
+                )
+            }
+
+            // M4: Riwayat Transaksi
+            composable(
+                route = Routes.TRANSACTIONS_HISTORY,
+                arguments = listOf(
+                    navArgument("pocketId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+                enterTransition = { pushEnter },
+                exitTransition = { pushExit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { popExit },
+            ) { entry ->
+                val pocketIdArg = entry.arguments?.getString("pocketId")
+                TransactionHistoryScreen(
+                    initialPocketId = pocketIdArg,
+                    uiState = transactionsUiState,
+                    onBackClick = { navController.popBackStack() },
+                    onSearchQueryChanged = transactionsViewModel::onSearchQueryChanged,
+                    onTypeFilterSelected = transactionsViewModel::onTypeFilterSelected,
+                    onPocketFilterSelected = transactionsViewModel::onPocketFilterSelected,
+                    onRetry = transactionsViewModel::startObserving,
+                )
+            }
+
             composable(Routes.CARDS) { CardsScreen() }
             composable(Routes.PROFILE) { ProfileScreen() }
         }

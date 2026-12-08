@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,32 +58,25 @@ import id.dompetku.dompetku.core.ui.HideBalanceText
 import id.dompetku.dompetku.core.ui.LoadingStateSkeleton
 import id.dompetku.dompetku.core.ui.PocketAvatar
 import id.dompetku.dompetku.core.ui.SectionHeader
+import id.dompetku.dompetku.core.ui.TransactionRow
 import id.dompetku.dompetku.data.model.Pocket
-
-data class PocketDetailTransactionPreviewItem(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val formattedAmount: String,
-    val isPositive: Boolean,
-    val isNeutral: Boolean,
-    val relativeTime: String,
-    @param:DrawableRes val iconRes: Int,
-)
+import id.dompetku.dompetku.data.model.TransactionEntry
+import id.dompetku.dompetku.feature.transactions.TransactionDetailBottomSheet
 
 /**
  * Layar Detail Dompet (`pockets/{id}`):
  * - Kartu hero saldo dengan HideBalanceText, ikon dompet, mode manual, dan tombol mata.
  * - 3 aksi cepat: Pemasukan, Pengeluaran, Transfer.
  * - Menu titik tiga: Ubah Dompet & Arsipkan Dompet (dilindungi dialog konfirmasi).
- * - Daftar transaksi terbaru khusus dompet ini.
+ * - Daftar transaksi real-time khusus dompet ini memakai [TransactionRow].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PocketDetailScreen(
     pocketId: String,
     uiState: PocketsUiState,
-    transactions: List<PocketDetailTransactionPreviewItem>,
+    transactions: List<TransactionEntry>,
+    pocketNames: Map<String, String>,
     isLoadingTransactions: Boolean,
     onBackClick: () -> Unit,
     onToggleHideBalance: () -> Unit,
@@ -92,7 +86,6 @@ fun PocketDetailScreen(
     onAddExpenseClick: (String) -> Unit,
     onTransferClick: (String) -> Unit,
     onSeeAllHistoryClick: (String) -> Unit,
-    onTransactionClick: (String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -102,6 +95,7 @@ fun PocketDetailScreen(
 
     var showMenuSheet by remember { mutableStateOf(false) }
     var showArchiveDialog by remember { mutableStateOf(false) }
+    var selectedDetailTx by remember { mutableStateOf<TransactionEntry?>(null) }
 
     Box(
         modifier = modifier
@@ -203,7 +197,6 @@ fun PocketDetailScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(DompetkuDimens.SpaceMd),
                     ) {
-                        // Kartu Hero Dompet
                         item(key = "hero_card") {
                             val cardBg = if (pocket.primary) DompetkuColors.SurfaceCream else DompetkuColors.Surface
                             Column(
@@ -275,7 +268,6 @@ fun PocketDetailScreen(
                             }
                         }
 
-                        // 3 Tombol Aksi Cepat (Pemasukan, Pengeluaran, Transfer)
                         item(key = "quick_actions") {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -305,7 +297,6 @@ fun PocketDetailScreen(
                             }
                         }
 
-                        // Header Riwayat Dompet
                         item(key = "history_header") {
                             SectionHeader(
                                 title = stringResource(R.string.pocket_detail_history_title),
@@ -331,12 +322,14 @@ fun PocketDetailScreen(
                             }
                         } else {
                             items(
-                                items = transactions,
+                                items = transactions.take(20),
                                 key = { it.id },
                             ) { tx ->
-                                PocketDetailTxCard(
-                                    item = tx,
-                                    onClick = { onTransactionClick(tx.id) },
+                                TransactionRow(
+                                    transaction = tx,
+                                    pocketNames = pocketNames,
+                                    perspectivePocketId = pocket.id,
+                                    onClick = { selectedDetailTx = tx },
                                     modifier = Modifier.animateItem(),
                                 )
                             }
@@ -476,13 +469,21 @@ fun PocketDetailScreen(
             },
         )
     }
+
+    selectedDetailTx?.let { tx ->
+        TransactionDetailBottomSheet(
+            transaction = tx,
+            pocketNames = pocketNames,
+            onDismiss = { selectedDetailTx = null },
+        )
+    }
 }
 
 @Composable
 private fun QuickDetailActionButton(
     @DrawableRes iconRes: Int,
     label: String,
-    tintBg: androidx.compose.ui.graphics.Color,
+    tintBg: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -520,82 +521,6 @@ private fun QuickDetailActionButton(
     }
 }
 
-@Composable
-private fun PocketDetailTxCard(
-    item: PocketDetailTransactionPreviewItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .softCardShadow(shape = DompetkuRadii.CardSmall, elevation = DompetkuDimens.CardShadowSubtleElevation)
-            .clip(DompetkuRadii.CardSmall)
-            .background(DompetkuColors.Surface)
-            .pressScaleClickable(role = Role.Button, onClick = onClick)
-            .padding(DompetkuDimens.SpaceMd),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(
-                    when {
-                        item.isNeutral -> DompetkuColors.AmberSurfaceSoft
-                        item.isPositive -> DompetkuColors.IncomeContainer
-                        else -> DompetkuColors.ExpenseContainer
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(id = item.iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        Spacer(modifier = Modifier.width(DompetkuDimens.SpaceSm))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = item.title,
-                style = DompetkuTextStyles.PocketBalance,
-                color = DompetkuColors.TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = item.subtitle,
-                style = DompetkuTextStyles.PocketSubtitle,
-                color = DompetkuColors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(modifier = Modifier.width(DompetkuDimens.SpaceXs))
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = item.formattedAmount,
-                style = DompetkuTextStyles.PocketBalance,
-                color = when {
-                    item.isNeutral -> DompetkuColors.TextPrimary
-                    item.isPositive -> DompetkuColors.Income
-                    else -> DompetkuColors.Expense
-                },
-                maxLines = 1,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = item.relativeTime,
-                style = DompetkuTextStyles.PocketSubtitle,
-                color = DompetkuColors.TextSecondary,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
 private fun sampleDetailUiState() = PocketsUiState(
     isLoading = false,
     activePockets = listOf(
@@ -618,6 +543,7 @@ private fun PocketDetailPreview320() {
             pocketId = "sav1",
             uiState = sampleDetailUiState(),
             transactions = emptyList(),
+            pocketNames = mapOf("sav1" to "Tabungan Liburan"),
             isLoadingTransactions = false,
             onBackClick = {},
             onToggleHideBalance = {},
@@ -627,7 +553,6 @@ private fun PocketDetailPreview320() {
             onAddExpenseClick = {},
             onTransferClick = {},
             onSeeAllHistoryClick = {},
-            onTransactionClick = {},
             onRetry = {},
         )
     }
@@ -641,6 +566,7 @@ private fun PocketDetailPreview360() {
             pocketId = "sav1",
             uiState = sampleDetailUiState(),
             transactions = emptyList(),
+            pocketNames = mapOf("sav1" to "Tabungan Liburan"),
             isLoadingTransactions = false,
             onBackClick = {},
             onToggleHideBalance = {},
@@ -650,7 +576,6 @@ private fun PocketDetailPreview360() {
             onAddExpenseClick = {},
             onTransferClick = {},
             onSeeAllHistoryClick = {},
-            onTransactionClick = {},
             onRetry = {},
         )
     }
@@ -664,6 +589,7 @@ private fun PocketDetailPreview412LargeFont() {
             pocketId = "sav1",
             uiState = sampleDetailUiState(),
             transactions = emptyList(),
+            pocketNames = mapOf("sav1" to "Tabungan Liburan"),
             isLoadingTransactions = false,
             onBackClick = {},
             onToggleHideBalance = {},
@@ -673,7 +599,6 @@ private fun PocketDetailPreview412LargeFont() {
             onAddExpenseClick = {},
             onTransferClick = {},
             onSeeAllHistoryClick = {},
-            onTransactionClick = {},
             onRetry = {},
         )
     }
