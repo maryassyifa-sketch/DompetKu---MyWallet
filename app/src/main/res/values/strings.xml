@@ -24,6 +24,8 @@
     <string name="cd_dompetku_logo">Logo Dompetku</string>
     <string name="cd_empty_illustration">Ilustrasi halaman kosong</string>
     <string name="cd_error_illustration">Ilustrasi terjadi kesalahan</string>
+    <string name="cd_security_lock">Ikon keamanan PIN</string>
+    <string name="cd_google_logo">Logo Google</string>
 
     <!-- M0 empty tab messages -->
     <string name="empty_home_title">Ringkasan Beranda Belum Tersedia</string>
@@ -36,4 +38,40 @@
     <string name="empty_cards_subtitle">Kartu tampilan yang terhubung ke dompetmu akan muncul di sini.</string>
     <string name="empty_profile_title">Pengaturan Profil Belum Tersedia</string>
     <string name="empty_profile_subtitle">Informasi akun dan keamanan PIN akan dikelola di halaman ini.</string>
+
+    <!-- M1 Auth: Login & OTP -->
+    <string name="auth_login_title">Selamat datang di Dompetku</string>
+    <string name="auth_login_subtitle">Catat semua dompet dan transaksi di satu tempat.</string>
+    <string name="auth_phone_label">Nomor HP</string>
+    <string name="auth_phone_prefix">+62</string>
+    <string name="auth_phone_placeholder">812-3456-7890</string>
+    <string name="auth_phone_helper">Kami akan mengirimkan kode OTP 6 digit melalui SMS.</string>
+    <string name="auth_btn_send_otp">Masuk dengan OTP SMS</string>
+    <string name="auth_divider_or">atau</string>
+    <string name="auth_btn_google">Lanjutkan dengan Google</string>
+    <string name="auth_security_note">Dilindungi PIN 6 digit yang terenkripsi di perangkatmu.</string>
+    <string name="auth_default_user_name">Pengguna Dompetku</string>
+    <string name="auth_default_main_pocket_name">Dompet Utama</string>
+
+    <string name="auth_otp_title">Masukkan Kode OTP</string>
+    <string name="auth_otp_subtitle">Kode 6 digit dikirim ke %1$s</string>
+    <string name="auth_otp_change_number">Ubah nomor</string>
+    <string name="auth_otp_verify_btn">Verifikasi Kode</string>
+    <string name="auth_otp_resend_countdown">Kirim ulang dalam %1$s</string>
+    <string name="auth_otp_resend_btn">Kirim Ulang Kode</string>
+    <string name="auth_otp_loading">Memverifikasi kode OTP…</string>
+
+    <!-- Auth validation & errors -->
+    <string name="auth_error_phone_empty">Masukkan nomor HP terlebih dahulu.</string>
+    <string name="auth_error_phone_invalid">Nomor HP minimal 9 digit dan maksimal 13 digit setelah +62.</string>
+    <string name="auth_error_otp_incomplete">Masukkan 6 digit kode OTP terlebih dahulu.</string>
+    <string name="auth_error_otp_invalid">Kode OTP salah atau sudah kedaluwarsa. Periksa kembali pesan SMS.</string>
+    <string name="auth_error_too_many_requests">Terlalu banyak percobaan. Tunggu beberapa saat lalu coba lagi.</string>
+    <string name="auth_error_network">Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.</string>
+    <string name="auth_error_google_not_configured">Login Google belum aktif di konfigurasi Firebase. Aktifkan Google Sign-In di Firebase Console lalu perbarui google-services.json.</string>
+    <string name="auth_error_google_no_account">Tidak ada akun Google yang tersedia di perangkat ini.</string>
+    <string name="auth_error_google_failed">Gagal masuk dengan Google. Silakan coba lagi.</string>
+    <string name="auth_error_phone_failed">Gagal mengirim kode OTP. Pastikan nomor HP benar dan SHA-1 sudah terdaftar di Firebase.</string>
+    <string name="auth_error_session_missing">Sesi verifikasi tidak ditemukan. Minta kode OTP baru.</string>
+    <string name="auth_error_setup_profile">Berhasil masuk, tetapi gagal menyiapkan data akun. Coba lagi.</string>
 </resources>
