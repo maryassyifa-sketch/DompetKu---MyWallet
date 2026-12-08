@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Floating gold coin above wallet -->
+    <path
+        android:fillColor="#FFCE38"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.2"
+        android:pathData="M29,7 A6.5,6.5 0 1,0 29,20 A6.5,6.5 0 1,0 29,7 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M29,10.5 L29,16.5" />
+    <!-- Main warm amber wallet body -->
+    <path
+        android:fillColor="#FDAE27"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.3"
+        android:strokeLineJoin="round"
+        android:pathData="M10,16 L35,16 C37.2,16 39,17.8 39,20 L39,36 C39,38.2 37.2,40 35,40 L10,40 C7.8,40 6,38.2 6,36 L6,20 C6,17.8 7.8,16 10,16 Z" />
+    <!-- Top cream highlight strip -->
+    <path
+        android:fillColor="#FFF3D6"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.1"
+        android:strokeLineJoin="round"
+        android:pathData="M10,16 L32,16 L32,12.5 C32,11.1 30.9,10 29.5,10 L11.5,10 C9.6,10 8,11.6 8,13.5 L8,16 Z" />
+    <!-- Wallet side clasp -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.2"
+        android:strokeLineJoin="round"
+        android:pathData="M29,24.5 L40.5,24.5 C41.6,24.5 42.5,25.4 42.5,26.5 L42.5,30.5 C42.5,31.6 41.6,32.5 40.5,32.5 L29,32.5 C26.8,32.5 25,30.7 25,28.5 C25,26.3 26.8,24.5 29,24.5 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M29.2,27 A1.5,1.5 0 1,0 29.2,30 A1.5,1.5 0 1,0 29.2,27 Z" />
+</vector>

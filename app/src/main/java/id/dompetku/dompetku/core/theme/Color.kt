@@ -1,0 +1,56 @@
+package id.dompetku.dompetku.core.theme
+
+import androidx.compose.ui.graphics.Color
+
+/**
+ * Palet warna aktual Dompetku hasil pengukuran langsung dari piksel screenshot referensi
+ * (lihat docs/DESIGN_SPEC.md bagian 2).
+ */
+object DompetkuColors {
+    val Primary = Color(0xFFFDAE27)
+    val PrimaryVibrant = Color(0xFFFFAA00)
+    val PrimaryGlow = Color(0xFFFD980A)
+    val PrimaryGlowMid = Color(0xFFFCD989)
+    val PrimaryGlowSoft = Color(0xFFFAEBD5)
+    val PrimaryGlowWarm = Color(0xFFFADBB8)
+    val OnPrimaryDark = Color(0xFF231302)
+
+    val Background = Color(0xFFF9F9F9)
+    val Surface = Color(0xFFFFFFFF)
+    val SurfaceCream = Color(0xFFF7F7ED)
+    val CardCream = Color(0xFFF7F0E6)
+    val CardCreamBorder = Color(0xFFECE6DC)
+    val SurfaceInput = Color(0xFFEFEFEF)
+    val AmberSurfaceSoft = Color(0xFFFFF3D6)
+    val BorderSubtle = Color(0xFFE2E2E2)
+    val Divider = Color(0xFFECECEC)
+
+    val Promo = Color(0xFFA605AD)
+
+    val TextPrimary = Color(0xFF151515)
+    val TextHeading = Color(0xFF000000)
+    val TextSecondary = Color(0xFF8C8C8C)
+    val TextMuted = Color(0xFF5E5E5E)
+    val TextInactiveNav = Color(0xFF282828)
+    val BadgeTextAmber = Color(0xFF8A5600)
+
+    val IconStroke = Color(0xFF000000)
+    val IconInactiveFill = Color(0xFFC9C9C9)
+    val IconActiveFill = Color(0xFFF4A118)
+    val IconActiveHighlight = Color(0xFFFFC24F)
+
+    val Income = Color(0xFF1E9E5A)
+    val IncomeContainer = Color(0xFFE8F7EE)
+    val Expense = Color(0xFFD93025)
+    val ExpenseContainer = Color(0xFFFDECEC)
+
+    val CardDark = Color(0xFF1E1D1B)
+    val DisabledContainer = Color(0xFFEFEFEF)
+    val DisabledContent = Color(0xFF9E9E9E)
+
+    val ShimmerBase = Color(0xFFEFEFEF)
+    val ShimmerHighlight = Color(0xFFF8F8F8)
+    val ShadowAmbient = Color(0x14000000)
+    val ShadowSpot = Color(0x24000000)
+    val ShadowSubtle = Color(0x0F000000)
+}

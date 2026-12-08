@@ -1,0 +1,39 @@
+<resources>
+    <string name="app_name">Dompetku</string>
+
+    <!-- Bottom navigation tabs (fixed 5 items per ARSITEKTUR.md & Navigasi.jpeg) -->
+    <string name="nav_home">Beranda</string>
+    <string name="nav_pockets">Dompet</string>
+    <string name="nav_transactions">Transaksi</string>
+    <string name="nav_cards">Kartu</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Screen titles -->
+    <string name="title_home">Beranda</string>
+    <string name="title_pockets">Dompet</string>
+    <string name="title_transactions">Transaksi</string>
+    <string name="title_cards">Kartu</string>
+    <string name="title_profile">Profile</string>
+
+    <!-- Common UI states -->
+    <string name="state_loading">Memuat data…</string>
+    <string name="state_error_title">Terjadi kendala</string>
+    <string name="state_error_default">Gagal memuat halaman. Periksa koneksi internetmu lalu coba lagi.</string>
+    <string name="action_retry">Coba Lagi</string>
+    <string name="cd_back">Kembali</string>
+    <string name="cd_dompetku_logo">Logo Dompetku</string>
+    <string name="cd_empty_illustration">Ilustrasi halaman kosong</string>
+    <string name="cd_error_illustration">Ilustrasi terjadi kesalahan</string>
+
+    <!-- M0 empty tab messages -->
+    <string name="empty_home_title">Ringkasan Beranda Belum Tersedia</string>
+    <string name="empty_home_subtitle">Total saldo dan aktivitas terbaru akan tampil di sini pada tahap berikutnya.</string>
+    <string name="empty_pockets_title">Daftar Dompet Belum Tersedia</string>
+    <string name="empty_pockets_subtitle">Dompet Utama dan dompet provider akan tampil di sini pada tahap berikutnya.</string>
+    <string name="empty_transactions_title">Menu Transaksi Belum Tersedia</string>
+    <string name="empty_transactions_subtitle">Catat pemasukan, pengeluaran, dan transfer antar dompet akan hadir di sini.</string>
+    <string name="empty_cards_title">Kartu Virtual Belum Tersedia</string>
+    <string name="empty_cards_subtitle">Kartu tampilan yang terhubung ke dompetmu akan muncul di sini.</string>
+    <string name="empty_profile_title">Pengaturan Profil Belum Tersedia</string>
+    <string name="empty_profile_subtitle">Informasi akun dan keamanan PIN akan dikelola di halaman ini.</string>
+</resources>

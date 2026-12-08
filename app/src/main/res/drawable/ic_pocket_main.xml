@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Warm amber pouch -->
+    <path
+        android:fillColor="#FFCE38"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M18,12 L30,12 L27.5,17 C34.5,19.5 39,25.5 39,32 C39,37.8 34.2,41.5 24,41.5 C13.8,41.5 9,37.8 9,32 C9,25.5 13.5,19.5 20.5,17 Z" />
+    <path
+        android:fillColor="#FDAE27"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M17,12 L15,7.5 C15,7.5 20,9 24,9 C28,9 33,7.5 33,7.5 L31,12 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M18.5,16.5 L29.5,16.5" />
+    <!-- Rp / coin motif -->
+    <path
+        android:fillColor="#FFF3D6"
+        android:strokeColor="#000000"
+        android:strokeWidth="2"
+        android:pathData="M24,23 A6.5,6.5 0 1,0 24,36 A6.5,6.5 0 1,0 24,23 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M24,26.2 L24,32.8 M21.5,29.5 L26.5,29.5" />
+</vector>

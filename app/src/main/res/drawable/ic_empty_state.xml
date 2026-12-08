@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Soft backdrop circle -->
+    <path
+        android:fillColor="#FFF3D6"
+        android:pathData="M32,6 A26,26 0 1,0 32,58 A26,26 0 1,0 32,6 Z" />
+    <!-- Stylized pocket body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M21,18 L43,18 C45.8,18 48,20.2 48,23 L48,43 C48,45.8 45.8,48 43,48 L21,48 C18.2,48 16,45.8 16,43 L16,23 C16,20.2 18.2,18 21,18 Z" />
+    <!-- Amber top flap -->
+    <path
+        android:fillColor="#FDAE27"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16.5,24 L32,34 L47.5,24 L47.5,23 C47.5,20.2 45.3,18 42.5,18 L21.5,18 C18.7,18 16.5,20.2 16.5,23 Z" />
+    <!-- Button -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="2"
+        android:pathData="M32,22.5 A3,3 0 1,0 32,28.5 A3,3 0 1,0 32,22.5 Z" />
+    <!-- Sparkle top-right -->
+    <path
+        android:fillColor="#A605AD"
+        android:pathData="M52,11 L53.4,14.6 L57,16 L53.4,17.4 L52,21 L50.6,17.4 L47,16 L50.6,14.6 Z" />
+</vector>
