@@ -4,32 +4,32 @@
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
-    <!-- Floating gold coin above wallet -->
+    <!-- Top cream back flap -->
+    <path
+        android:fillColor="#FFF3D6"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.1"
+        android:strokeLineJoin="round"
+        android:pathData="M10,17 L32,17 L32,13 C32,11.6 30.9,10.5 29.5,10.5 L11.5,10.5 C9.6,10.5 8,12.1 8,14 L8,17 Z" />
+    <!-- Floating gold coin peeking neatly into wallet -->
     <path
         android:fillColor="#FFCE38"
         android:strokeColor="#000000"
-        android:strokeWidth="2.2"
-        android:pathData="M29,7 A6.5,6.5 0 1,0 29,20 A6.5,6.5 0 1,0 29,7 Z" />
+        android:strokeWidth="2.1"
+        android:pathData="M30,5.5 A6.2,6.2 0 1,0 30,17.9 A6.2,6.2 0 1,0 30,5.5 Z" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#000000"
         android:strokeWidth="1.8"
         android:strokeLineCap="round"
-        android:pathData="M29,10.5 L29,16.5" />
+        android:pathData="M30,8.7 L30,14.5" />
     <!-- Main warm amber wallet body -->
     <path
         android:fillColor="#FDAE27"
         android:strokeColor="#000000"
         android:strokeWidth="2.3"
         android:strokeLineJoin="round"
-        android:pathData="M10,16 L35,16 C37.2,16 39,17.8 39,20 L39,36 C39,38.2 37.2,40 35,40 L10,40 C7.8,40 6,38.2 6,36 L6,20 C6,17.8 7.8,16 10,16 Z" />
-    <!-- Top cream highlight strip -->
-    <path
-        android:fillColor="#FFF3D6"
-        android:strokeColor="#000000"
-        android:strokeWidth="2.1"
-        android:strokeLineJoin="round"
-        android:pathData="M10,16 L32,16 L32,12.5 C32,11.1 30.9,10 29.5,10 L11.5,10 C9.6,10 8,11.6 8,13.5 L8,16 Z" />
+        android:pathData="M10,16.5 L35,16.5 C37.2,16.5 39,18.3 39,20.5 L39,36.5 C39,38.7 37.2,40.5 35,40.5 L10,40.5 C7.8,40.5 6,38.7 6,36.5 L6,20.5 C6,18.3 7.8,16.5 10,16.5 Z" />
     <!-- Wallet side clasp -->
     <path
         android:fillColor="#FFFFFF"

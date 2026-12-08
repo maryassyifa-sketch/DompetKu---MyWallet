@@ -4,6 +4,10 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -37,9 +41,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -78,6 +84,7 @@ fun OtpScreen(
     onOtpChanged: (String) -> Unit,
     onConfirmOtpClick: () -> Unit,
     onResendOtpClick: (Activity) -> Unit,
+    onRetrySetupClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -86,6 +93,17 @@ fun OtpScreen(
     val haptic = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
     val shakeOffset = remember { Animatable(0f) }
+    val cursorTransition = rememberInfiniteTransition(label = "otp_cursor_blink")
+    val cursorAlpha by cursorTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 520),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "otp_cursor_alpha",
+    )
+    val isProfileSetupFailed = uiState.errorMessageRes == R.string.auth_error_setup_profile
 
     BackHandler(enabled = !uiState.isBusy) {
         onBackClick()
@@ -192,10 +210,10 @@ fun OtpScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester),
-                    enabled = !uiState.isBusy,
+                    enabled = !uiState.isBusy && !isProfileSetupFailed,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.NumberPassword,
+                        keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(
@@ -244,16 +262,26 @@ fun OtpScreen(
                                         ),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(
-                                        text = digit,
-                                        style = DompetkuTextStyles.OtpDigit,
-                                        color = if (hasError) {
-                                            DompetkuColors.Expense
-                                        } else {
-                                            DompetkuColors.TextHeading
-                                        },
-                                        textAlign = TextAlign.Center,
-                                    )
+                                    if (digit.isEmpty() && isCurrent && !isProfileSetupFailed && !uiState.isBusy) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(2.dp)
+                                                .height(22.dp)
+                                                .alpha(cursorAlpha)
+                                                .background(DompetkuColors.PrimaryVibrant),
+                                        )
+                                    } else {
+                                        Text(
+                                            text = digit,
+                                            style = DompetkuTextStyles.OtpDigit,
+                                            color = if (hasError) {
+                                                DompetkuColors.Expense
+                                            } else {
+                                                DompetkuColors.TextHeading
+                                            },
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -275,16 +303,25 @@ fun OtpScreen(
 
                 Spacer(modifier = Modifier.height(DompetkuDimens.SectionGap))
 
-                PrimaryButton(
-                    text = if (uiState.isVerifyingOtp) {
-                        stringResource(R.string.auth_otp_loading)
-                    } else {
-                        stringResource(R.string.auth_otp_verify_btn)
-                    },
-                    onClick = onConfirmOtpClick,
-                    enabled = uiState.canSubmitOtp,
-                    loading = uiState.isVerifyingOtp,
-                )
+                if (isProfileSetupFailed) {
+                    PrimaryButton(
+                        text = stringResource(R.string.action_retry),
+                        onClick = onRetrySetupClick,
+                        enabled = !uiState.isBusy,
+                        loading = uiState.isSettingUpProfile,
+                    )
+                } else {
+                    PrimaryButton(
+                        text = if (uiState.isVerifyingOtp) {
+                            stringResource(R.string.auth_otp_loading)
+                        } else {
+                            stringResource(R.string.auth_otp_verify_btn)
+                        },
+                        onClick = onConfirmOtpClick,
+                        enabled = uiState.canSubmitOtp,
+                        loading = uiState.isVerifyingOtp,
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
 
@@ -362,6 +399,7 @@ private fun OtpScreenPreview320() {
             onOtpChanged = {},
             onConfirmOtpClick = {},
             onResendOtpClick = {},
+            onRetrySetupClick = {},
             onBackClick = {},
         )
     }
@@ -380,6 +418,7 @@ private fun OtpScreenPreview360() {
             onOtpChanged = {},
             onConfirmOtpClick = {},
             onResendOtpClick = {},
+            onRetrySetupClick = {},
             onBackClick = {},
         )
     }
@@ -399,6 +438,7 @@ private fun OtpScreenPreview412ErrorLargeFont() {
             onOtpChanged = {},
             onConfirmOtpClick = {},
             onResendOtpClick = {},
+            onRetrySetupClick = {},
             onBackClick = {},
         )
     }

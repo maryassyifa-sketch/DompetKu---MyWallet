@@ -30,7 +30,7 @@ class AppLockObserver(
         val stoppedAt = backgroundedAtMs ?: return
         backgroundedAtMs = null
         val elapsedMs = elapsedRealtimeClock() - stoppedAt
-        if (elapsedMs >= lockTimeoutMs) {
+        if (elapsedMs < 0L || elapsedMs >= lockTimeoutMs) {
             _isLocked.value = true
         }
     }

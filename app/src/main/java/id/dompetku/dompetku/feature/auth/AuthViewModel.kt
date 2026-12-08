@@ -67,7 +67,7 @@ data class AuthUiState(
 
 sealed interface AuthNavEvent {
     data object NavigateToOtp : AuthNavEvent
-    data object Authenticated : AuthNavEvent
+    data class Authenticated(val uid: String) : AuthNavEvent
 }
 
 @HiltViewModel
@@ -89,6 +89,10 @@ class AuthViewModel @Inject constructor(
     private var countdownJob: Job? = null
     private var phoneVerifyJob: Job? = null
     private var isActiveSignInFlow: Boolean = false
+    private var lastAttemptedAuthMethod: String? = null
+
+    val currentUserUid: String?
+        get() = authRepository.currentUser?.uid
 
     init {
         viewModelScope.launch {
@@ -98,20 +102,33 @@ class AuthViewModel @Inject constructor(
                 }
             }
         }
+        // Jaring pengaman idempoten: jika app pernah tertutup paksa tepat setelah Auth berhasil
+        // namun sebelum dokumen users/{uid} sempat tersimpan, lengkapi secara diam-diam tanpa memblokir mode offline.
+        authRepository.currentUser?.let { existingUser ->
+            viewModelScope.launch {
+                val method = if (existingUser.phoneNumber.isNullOrBlank()) {
+                    AppUser.AUTH_METHOD_GOOGLE
+                } else {
+                    AppUser.AUTH_METHOD_PHONE
+                }
+                runCatching {
+                    userRepository.ensureUserDocument(
+                        firebaseUser = existingUser,
+                        authMethod = method,
+                        defaultDisplayName = appContext.getString(R.string.auth_default_user_name),
+                        mainPocketName = appContext.getString(R.string.auth_default_main_pocket_name),
+                    )
+                }
+            }
+        }
     }
 
     fun onPhoneDigitsChanged(rawInput: String) {
         val localDigits = PhoneUtils.extractLocalDigits(rawInput)
-        val validationError = when {
-            localDigits.isEmpty() -> null
-            localDigits.length < PhoneUtils.MIN_LOCAL_DIGITS -> null
-            !PhoneUtils.isValidLocalDigits(localDigits) -> R.string.auth_error_phone_invalid
-            else -> null
-        }
         _uiState.update {
             it.copy(
                 phoneDigits = localDigits,
-                phoneErrorRes = validationError,
+                phoneErrorRes = null,
                 errorMessageRes = null,
             )
         }
@@ -175,6 +192,7 @@ class AuthViewModel @Inject constructor(
                     when (event) {
                         is PhoneAuthEvent.CodeSent -> {
                             resendToken = event.resendToken
+                            isActiveSignInFlow = false
                             _uiState.update {
                                 it.copy(
                                     verificationId = event.verificationId,
@@ -190,6 +208,11 @@ class AuthViewModel @Inject constructor(
                         }
 
                         is PhoneAuthEvent.VerificationCompleted -> {
+                            val current = _uiState.value
+                            if (current.isVerifyingOtp || current.isSettingUpProfile || current.isAuthenticated) {
+                                return@collect
+                            }
+                            isActiveSignInFlow = true
                             val user = authRepository.signInWithPhoneCredential(event.credential)
                             completeUserSetup(user = user, authMethod = AppUser.AUTH_METHOD_PHONE)
                         }
@@ -252,6 +275,7 @@ class AuthViewModel @Inject constructor(
             return
         }
 
+        phoneVerifyJob?.cancel()
         isActiveSignInFlow = true
         _uiState.update {
             it.copy(
@@ -308,6 +332,7 @@ class AuthViewModel @Inject constructor(
     }
 
     private suspend fun completeUserSetup(user: FirebaseUser, authMethod: String) {
+        lastAttemptedAuthMethod = authMethod
         _uiState.update {
             it.copy(
                 isLoadingPhone = false,
@@ -326,6 +351,7 @@ class AuthViewModel @Inject constructor(
                 mainPocketName = appContext.getString(R.string.auth_default_main_pocket_name),
             )
             countdownJob?.cancel()
+            phoneVerifyJob?.cancel()
             isActiveSignInFlow = false
             _uiState.update {
                 it.copy(
@@ -336,7 +362,7 @@ class AuthViewModel @Inject constructor(
                     errorMessageRes = null,
                 )
             }
-            _navEvents.tryEmit(AuthNavEvent.Authenticated)
+            _navEvents.tryEmit(AuthNavEvent.Authenticated(user.uid))
         } catch (_: Exception) {
             isActiveSignInFlow = false
             _uiState.update {
@@ -350,7 +376,7 @@ class AuthViewModel @Inject constructor(
 
     fun retryProfileSetup() {
         val currentUser = authRepository.currentUser ?: return
-        val authMethod = if (currentUser.phoneNumber.isNullOrBlank()) {
+        val authMethod = lastAttemptedAuthMethod ?: if (currentUser.phoneNumber.isNullOrBlank()) {
             AppUser.AUTH_METHOD_GOOGLE
         } else {
             AppUser.AUTH_METHOD_PHONE
@@ -363,32 +389,48 @@ class AuthViewModel @Inject constructor(
 
     fun clearOtpAndError() {
         countdownJob?.cancel()
+        phoneVerifyJob?.cancel()
+        isActiveSignInFlow = false
+        // Jika OTP sempat berhasil tetapi setup dokumen Firestore gagal lalu pengguna memilih kembali,
+        // bersihkan sesi setengah jadi agar tidak melompati pembuatan dokumen saat buka ulang app.
+        if (authRepository.currentUser != null && !_uiState.value.isAuthenticated) {
+            authRepository.signOut()
+        }
         _uiState.update {
             it.copy(
                 otpCode = "",
                 errorMessageRes = null,
                 isVerifyingOtp = false,
                 isLoadingPhone = false,
+                isSettingUpProfile = false,
             )
         }
     }
 
     fun signOut() {
         countdownJob?.cancel()
+        phoneVerifyJob?.cancel()
         resendToken = null
+        lastAttemptedAuthMethod = null
         isActiveSignInFlow = false
         authRepository.signOut()
         _uiState.value = AuthUiState(isAuthenticated = false)
     }
 
-    fun showForcedLogoutNotice() {
+    fun onPinSignOut(forced: Boolean) {
         countdownJob?.cancel()
+        phoneVerifyJob?.cancel()
         resendToken = null
+        lastAttemptedAuthMethod = null
         isActiveSignInFlow = false
         _uiState.value = AuthUiState(
             isAuthenticated = false,
-            errorMessageRes = R.string.auth_forced_logout_pin,
+            errorMessageRes = if (forced) R.string.auth_forced_logout_pin else null,
         )
+    }
+
+    fun showForcedLogoutNotice() {
+        onPinSignOut(forced = true)
     }
 
     private fun startResendCountdown() {

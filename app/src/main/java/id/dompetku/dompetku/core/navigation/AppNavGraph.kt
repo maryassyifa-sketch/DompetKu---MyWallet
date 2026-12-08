@@ -17,7 +17,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -26,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -94,9 +95,9 @@ fun AppNavGraph(
                     }
                 }
 
-                AuthNavEvent.Authenticated -> {
-                    val hasPinNow = pinViewModel.uiState.value.hasPin == true
-                    val target = if (hasPinNow) {
+                is AuthNavEvent.Authenticated -> {
+                    val hasPinForUser = pinViewModel.ensurePinBelongsToUser(event.uid)
+                    val target = if (hasPinForUser) {
                         if (pinViewModel.uiState.value.isLocked) Routes.PIN_ENTER else Routes.HOME
                     } else {
                         pinViewModel.resetCreateFlow()
@@ -137,18 +138,21 @@ fun AppNavGraph(
                 }
 
                 PinNavEvent.ForcedSignOut -> {
-                    authViewModel.showForcedLogoutNotice()
+                    authViewModel.onPinSignOut(forced = true)
                     navController.navigate(Routes.LOGIN) {
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
+                    pinViewModel.onSignOutHandled()
                 }
 
                 PinNavEvent.ForgotPinSignOut -> {
+                    authViewModel.onPinSignOut(forced = false)
                     navController.navigate(Routes.LOGIN) {
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
+                    pinViewModel.onSignOutHandled()
                 }
             }
         }
@@ -159,13 +163,18 @@ fun AppNavGraph(
         authUiState.isAuthenticated,
         resolvedHasPin,
         pinUiState.isLocked,
+        pinUiState.isVerifyingPin,
+        pinUiState.isSigningOut,
         currentRoute,
     ) {
-        if (currentRoute == null) return@LaunchedEffect
+        val liveRoute = navController.currentBackStackEntry?.destination?.route ?: return@LaunchedEffect
 
         when {
             !authUiState.isAuthenticated -> {
-                if (currentRoute != Routes.LOGIN && currentRoute != Routes.LOGIN_OTP) {
+                if (pinUiState.isSigningOut) {
+                    pinViewModel.onSignOutHandled()
+                }
+                if (liveRoute != Routes.LOGIN && liveRoute != Routes.LOGIN_OTP) {
                     navController.navigate(Routes.LOGIN) {
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
@@ -173,8 +182,11 @@ fun AppNavGraph(
                 }
             }
 
+            // Cegah kedipan ke CreatePinScreen saat proses keluar paksa / Lupa PIN sedang berjalan.
+            pinUiState.isSigningOut -> Unit
+
             !resolvedHasPin -> {
-                if (currentRoute != Routes.PIN_CREATE) {
+                if (!pinUiState.isVerifyingPin && liveRoute != Routes.PIN_CREATE) {
                     pinViewModel.resetCreateFlow()
                     navController.navigate(Routes.PIN_CREATE) {
                         popUpTo(0) { inclusive = true }
@@ -184,9 +196,8 @@ fun AppNavGraph(
             }
 
             pinUiState.isLocked -> {
-                if (currentRoute != Routes.PIN_ENTER) {
-                    pinViewModel.refreshLockoutState()
-                    if (currentRoute in Routes.bottomTabRoutes) {
+                if (liveRoute != Routes.PIN_ENTER) {
+                    if (liveRoute in Routes.bottomTabRoutes) {
                         navController.navigate(Routes.PIN_ENTER) {
                             launchSingleTop = true
                         }
@@ -200,7 +211,7 @@ fun AppNavGraph(
             }
 
             else -> {
-                if (currentRoute == Routes.PIN_ENTER) {
+                if (liveRoute == Routes.PIN_ENTER) {
                     val previousRoute = navController.previousBackStackEntry?.destination?.route
                     if (previousRoute != null && previousRoute in Routes.bottomTabRoutes) {
                         navController.popBackStack()
@@ -210,9 +221,9 @@ fun AppNavGraph(
                             launchSingleTop = true
                         }
                     }
-                } else if (currentRoute == Routes.LOGIN ||
-                    currentRoute == Routes.LOGIN_OTP ||
-                    currentRoute == Routes.PIN_CREATE
+                } else if (liveRoute == Routes.LOGIN ||
+                    liveRoute == Routes.LOGIN_OTP ||
+                    liveRoute == Routes.PIN_CREATE
                 ) {
                     navController.navigate(Routes.HOME) {
                         popUpTo(0) { inclusive = true }
@@ -230,7 +241,7 @@ fun AppNavGraph(
         onTabSelected = { tab ->
             if (currentRoute != tab.route) {
                 navController.navigate(tab.route) {
-                    popUpTo(navController.graph.findStartDestination().id) {
+                    popUpTo(Routes.HOME) {
                         saveState = true
                     }
                     launchSingleTop = true
@@ -265,6 +276,7 @@ fun AppNavGraph(
                     onOtpChanged = authViewModel::onOtpCodeChanged,
                     onConfirmOtpClick = authViewModel::confirmOtp,
                     onResendOtpClick = authViewModel::resendOtp,
+                    onRetrySetupClick = authViewModel::retryProfileSetup,
                     onBackClick = {
                         authViewModel.clearOtpAndError()
                         navController.popBackStack()
@@ -280,11 +292,10 @@ fun AppNavGraph(
                 )
             }
             composable(Routes.PIN_ENTER) {
-                LaunchedEffect(Unit) {
-                    pinViewModel.refreshLockoutState(clearInput = true)
-                }
+                var isInitialEntry by remember { mutableStateOf(true) }
                 LifecycleResumeEffect(Unit) {
-                    pinViewModel.refreshLockoutState(clearInput = false)
+                    pinViewModel.refreshLockoutState(clearInput = isInitialEntry)
+                    isInitialEntry = false
                     onPauseOrDispose { }
                 }
                 EnterPinScreen(

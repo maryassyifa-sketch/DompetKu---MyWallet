@@ -10,12 +10,27 @@ import id.dompetku.dompetku.core.security.PinCipher
 import id.dompetku.dompetku.core.security.PinCryptoException
 import id.dompetku.dompetku.core.security.PinManager
 import id.dompetku.dompetku.core.security.PinVerifyResult
+import id.dompetku.dompetku.data.repository.AuthRepository
+import id.dompetku.dompetku.feature.pin.CreatePinStep
+import id.dompetku.dompetku.feature.pin.PinNavEvent
+import id.dompetku.dompetku.feature.pin.PinViewModel
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -398,8 +413,234 @@ class PinManagerTest {
         assertEquals(PinVerifyResult.LockedOut(30_000L, 3), pinManager.verify("000003"))
 
         // Simulasikan jam sistem mundur 1 jam -> sisa jeda tetap dibatasi maks 30 detik
+        // dan jangkar lockout disesuaikan agar 30 detik kemudian benar-benar terbuka (tidak terjebak 1 jam).
         nowMs -= 3_600_000L
         val result = pinManager.verify("445566")
         assertEquals(PinVerifyResult.LockedOut(30_000L, 3), result)
+
+        nowMs += 29_999L
+        assertEquals(PinVerifyResult.LockedOut(1L, 3), pinManager.verify("445566"))
+
+        nowMs += 1L
+        assertEquals(PinVerifyResult.Success, pinManager.verify("445566"))
+    }
+
+    @Test
+    fun verify_concurrentCalls_areSerializedWithoutLostFailCount() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val pinManager = PinManager(
+            dataStore = createTestDataStore("concurrent_verify"),
+            pinCipher = JvmAesGcmPinCipher(),
+            computeDispatcher = dispatcher,
+            iterations = 1_000,
+        )
+        pinManager.setPin("111111")
+
+        // Jalankan 2 percobaan salah bersamaan -> keduanya harus tercatat sebagai failCount 1 dan 2 (bukan tertimpa)
+        val results = listOf(
+            async { pinManager.verify("222222") },
+            async { pinManager.verify("333333") },
+        ).awaitAll()
+
+        val failCounts = results.filterIsInstance<PinVerifyResult.Wrong>().map { it.failCount }.sorted()
+        assertEquals(listOf(1, 2), failCounts)
+        assertEquals(2, pinManager.getLockoutState().failCount)
+    }
+
+    @Test
+    fun clearPinIfDifferentUser_preservesSameUserAndClearsOtherUser() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val pinManager = PinManager(
+            dataStore = createTestDataStore("owner_uid"),
+            pinCipher = JvmAesGcmPinCipher(),
+            computeDispatcher = dispatcher,
+            iterations = 1_000,
+        )
+        pinManager.setPin("556677", ownerUid = "uid_user_a")
+        assertTrue(pinManager.hasPin())
+
+        // Akun sama -> PIN tetap terjaga
+        assertFalse(pinManager.clearPinIfDifferentUser("uid_user_a"))
+        assertTrue(pinManager.hasPin())
+
+        // Akun berbeda -> PIN lama wajib dihapus
+        assertTrue(pinManager.clearPinIfDifferentUser("uid_user_b"))
+        assertFalse(pinManager.hasPin())
+    }
+
+    @Test
+    fun appLockObserver_negativeElapsedTime_failsClosedToLocked() {
+        var elapsedMs = 100_000L
+        val owner = mockk<LifecycleOwner>(relaxed = true)
+        val observer = AppLockObserver(elapsedRealtimeClock = { elapsedMs })
+
+        observer.unlock()
+        assertFalse(observer.isLocked.value)
+
+        observer.onStop(owner)
+        elapsedMs = 50_000L // clock anomaly
+        observer.onStart(owner)
+        assertTrue(observer.isLocked.value)
+    }
+
+    @Test
+    fun pinViewModel_createPinFlow_handlesMismatchThenSavesAndUnlocks() {
+        val dispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(dispatcher)
+        try {
+            runTest(dispatcher) {
+                val pinManager = PinManager(
+                    dataStore = createTestDataStore("vm_create"),
+                    pinCipher = JvmAesGcmPinCipher(),
+                    computeDispatcher = dispatcher,
+                    iterations = 1_000,
+                )
+                val appLockObserver = AppLockObserver(elapsedRealtimeClock = { 0L })
+                val authRepo = mockk<AuthRepository>(relaxed = true) {
+                    every { currentUser } returns null
+                }
+                val vm = PinViewModel(pinManager, appLockObserver, authRepo)
+                val events = mutableListOf<PinNavEvent>()
+                val collector = backgroundScope.launch { vm.navEvents.collect { events.add(it) } }
+                runCurrent()
+
+                // Langkah 1: masukkan 246810
+                "246810".forEach { vm.onCreateDigit(it.toString()) }
+                advanceTimeBy(200L)
+                runCurrent()
+                assertEquals(CreatePinStep.CONFIRM_NEW, vm.uiState.value.createStep)
+                assertEquals("", vm.uiState.value.createPinInput)
+
+                // Langkah 2: salah konfirmasi -> shake + pesan mismatch, tetap di langkah 2
+                "246811".forEach { vm.onCreateDigit(it.toString()) }
+                runCurrent()
+                assertEquals(CreatePinStep.CONFIRM_NEW, vm.uiState.value.createStep)
+                assertEquals(R.string.pin_create_mismatch, vm.uiState.value.createErrorRes)
+                assertEquals(1, vm.uiState.value.createShakeTrigger)
+
+                // Langkah 2: konfirmasi benar -> simpan PIN, buka kunci, kirim PinCreated
+                "246810".forEach { vm.onCreateDigit(it.toString()) }
+                runCurrent()
+                advanceUntilIdle()
+                assertTrue("Expected hasPin=true, state=${vm.uiState.value}, events=$events", pinManager.hasPin())
+                assertFalse(appLockObserver.isLocked.value)
+                assertEquals(listOf(PinNavEvent.PinCreated), events)
+                collector.cancel()
+            }
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun pinViewModel_fiveWrongAttempts_triggers30sLockoutRestoresWarningAndForcesSignOut() {
+        val dispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(dispatcher)
+        try {
+            runTest(dispatcher) {
+                var nowMs = 1_000_000L
+                val pinManager = PinManager(
+                    dataStore = createTestDataStore("vm_enter_5x"),
+                    pinCipher = JvmAesGcmPinCipher(),
+                    clock = { nowMs },
+                    computeDispatcher = dispatcher,
+                    iterations = 1_000,
+                )
+                pinManager.setPin("123456")
+
+                val appLockObserver = AppLockObserver(elapsedRealtimeClock = { nowMs })
+                val authRepo = mockk<AuthRepository>(relaxed = true) {
+                    every { currentUser } returns null
+                }
+                val vm = PinViewModel(pinManager, appLockObserver, authRepo)
+                val events = mutableListOf<PinNavEvent>()
+                val collector = backgroundScope.launch { vm.navEvents.collect { events.add(it) } }
+                runCurrent()
+
+                // Salah 1 & 2
+                "000001".forEach { vm.onEnterDigit(it.toString()) }
+                runCurrent()
+                assertEquals(1, vm.uiState.value.failCount)
+                assertEquals(4, vm.uiState.value.remainingAttempts)
+
+                "000002".forEach { vm.onEnterDigit(it.toString()) }
+                runCurrent()
+                assertEquals(2, vm.uiState.value.failCount)
+                assertEquals(3, vm.uiState.value.remainingAttempts)
+
+                // Salah 3 -> jeda 30 detik
+                "000003".forEach { vm.onEnterDigit(it.toString()) }
+                runCurrent()
+                assertTrue(vm.uiState.value.isLockedOut)
+                assertEquals(30, vm.uiState.value.lockoutSecondsRemaining)
+
+                // Lewati 30 detik pada clock + scheduler -> lockout selesai dan peringatan sisa 2 percobaan muncul kembali
+                nowMs += 30_000L
+                advanceTimeBy(1_000L)
+                runCurrent()
+                assertFalse(vm.uiState.value.isLockedOut)
+                assertEquals(R.string.pin_enter_wrong_remaining, vm.uiState.value.enterErrorRes)
+                assertEquals(2, vm.uiState.value.enterErrorFormatArg)
+
+                // Salah 4 -> peringatan percobaan terakhir
+                "000004".forEach { vm.onEnterDigit(it.toString()) }
+                runCurrent()
+                assertEquals(4, vm.uiState.value.failCount)
+                assertEquals(R.string.pin_enter_last_attempt_warning, vm.uiState.value.enterErrorRes)
+
+                // Salah 5 -> signOut + isSigningOut + PIN terhapus + ForcedSignOut
+                "000005".forEach { vm.onEnterDigit(it.toString()) }
+                runCurrent()
+                advanceUntilIdle()
+                assertTrue("Expected isSigningOut=true, state=${vm.uiState.value}, events=$events", vm.uiState.value.isSigningOut)
+                assertFalse(pinManager.hasPin())
+                verify(exactly = 1) { authRepo.signOut() }
+                assertEquals(listOf(PinNavEvent.ForcedSignOut), events)
+                collector.cancel()
+            }
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun pinViewModel_forgotPin_signsOutClearsPinAndEmitsForgotPinSignOut() {
+        val dispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(dispatcher)
+        try {
+            runTest(dispatcher) {
+                val pinManager = PinManager(
+                    dataStore = createTestDataStore("vm_forgot"),
+                    pinCipher = JvmAesGcmPinCipher(),
+                    computeDispatcher = dispatcher,
+                    iterations = 1_000,
+                )
+                pinManager.setPin("123456")
+
+                val appLockObserver = AppLockObserver(elapsedRealtimeClock = { 0L })
+                val authRepo = mockk<AuthRepository>(relaxed = true) {
+                    every { currentUser } returns null
+                }
+                val vm = PinViewModel(pinManager, appLockObserver, authRepo)
+                val events = mutableListOf<PinNavEvent>()
+                val collector = backgroundScope.launch { vm.navEvents.collect { events.add(it) } }
+                runCurrent()
+
+                vm.onForgotPinClick()
+                assertTrue(vm.uiState.value.showForgotPinDialog)
+
+                vm.confirmForgotPin()
+                runCurrent()
+                advanceUntilIdle()
+                assertFalse(vm.uiState.value.showForgotPinDialog)
+                assertTrue(vm.uiState.value.isSigningOut)
+                assertFalse("Expected hasPin=false, state=${vm.uiState.value}, events=$events", pinManager.hasPin())
+                verify(exactly = 1) { authRepo.signOut() }
+                assertEquals(listOf(PinNavEvent.ForgotPinSignOut), events)
+                collector.cancel()
+            }
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 }

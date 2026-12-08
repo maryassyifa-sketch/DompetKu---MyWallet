@@ -32,6 +32,7 @@ class PinCryptoException(
 @Singleton
 class KeystoreCrypto @Inject constructor() : PinCipher {
 
+    @Synchronized
     override fun encrypt(plaintext: ByteArray): ByteArray {
         return try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -50,6 +51,7 @@ class KeystoreCrypto @Inject constructor() : PinCipher {
         }
     }
 
+    @Synchronized
     override fun decrypt(payload: ByteArray): ByteArray {
         return try {
             if (payload.size < MIN_PAYLOAD_BYTES) {
@@ -77,6 +79,7 @@ class KeystoreCrypto @Inject constructor() : PinCipher {
         }
     }
 
+    @Synchronized
     override fun resetKey() {
         runCatching {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -88,8 +91,8 @@ class KeystoreCrypto @Inject constructor() : PinCipher {
 
     private fun getExistingSecretKey(): SecretKey? {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val entry = keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
-        return entry?.secretKey
+        if (!keyStore.containsAlias(KEY_ALIAS)) return null
+        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
     }
 
     private fun getOrCreateSecretKey(): SecretKey {

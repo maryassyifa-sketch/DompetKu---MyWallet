@@ -29,7 +29,9 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -71,19 +73,28 @@ fun PinDotsIndicator(
 ) {
     val haptic = LocalHapticFeedback.current
     val shakeOffsetX = remember { Animatable(0f) }
+    var isShakingError by remember { mutableStateOf(false) }
 
     LaunchedEffect(shakeTrigger) {
         if (shakeTrigger > 0) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            val keyframes = listOf(-18f, 18f, -14f, 14f, -8f, 8f, -3f, 0f)
-            keyframes.forEach { target ->
-                shakeOffsetX.animateTo(
-                    targetValue = target,
-                    animationSpec = tween(durationMillis = 45),
-                )
+            isShakingError = true
+            try {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                val keyframes = listOf(-18f, 18f, -14f, 14f, -8f, 8f, -3f, 0f)
+                keyframes.forEach { target ->
+                    shakeOffsetX.animateTo(
+                        targetValue = target,
+                        animationSpec = tween(durationMillis = 45),
+                    )
+                }
+            } finally {
+                shakeOffsetX.snapTo(0f)
+                isShakingError = false
             }
         }
     }
+
+    val flashAllRed = isShakingError && enteredLength == 0
 
     Row(
         modifier = modifier.offset { IntOffset(shakeOffsetX.value.roundToInt(), 0) },
@@ -94,7 +105,8 @@ fun PinDotsIndicator(
             val isFilled = index < enteredLength
             PinDot(
                 filled = isFilled,
-                isError = isError,
+                isErrorOutline = isError,
+                flashSolidError = flashAllRed,
             )
         }
     }
@@ -103,7 +115,8 @@ fun PinDotsIndicator(
 @Composable
 private fun PinDot(
     filled: Boolean,
-    isError: Boolean,
+    isErrorOutline: Boolean,
+    flashSolidError: Boolean,
 ) {
     val popScale = remember { Animatable(1f) }
 
@@ -134,7 +147,7 @@ private fun PinDot(
 
     val fillColor by animateColorAsState(
         targetValue = when {
-            isError -> DompetkuColors.Expense
+            flashSolidError -> DompetkuColors.Expense
             filled -> DompetkuColors.Primary
             else -> Color.Transparent
         },
@@ -144,8 +157,9 @@ private fun PinDot(
 
     val borderColor by animateColorAsState(
         targetValue = when {
-            isError -> DompetkuColors.Expense
+            flashSolidError -> DompetkuColors.Expense
             filled -> DompetkuColors.TextPrimary
+            isErrorOutline -> DompetkuColors.Expense
             else -> DompetkuColors.IconInactiveFill
         },
         animationSpec = tween(durationMillis = 140),

@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="dompetku_background">#FFF9F9F9</color>
-    <color name="dompetku_primary">#FFFDAE27</color>
-    <color name="dompetku_surface">#FFFFFFFF</color>
 </resources>

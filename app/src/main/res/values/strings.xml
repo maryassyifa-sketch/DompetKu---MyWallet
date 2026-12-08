@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Dompetku</string>
 
     <!-- Bottom navigation tabs (fixed 5 items per ARSITEKTUR.md & Navigasi.jpeg) -->
@@ -46,7 +46,7 @@
     <string name="auth_login_subtitle">Catat semua dompet dan transaksi di satu tempat.</string>
     <string name="auth_phone_label">Nomor HP</string>
     <string name="auth_phone_prefix">+62</string>
-    <string name="auth_phone_placeholder">812-3456-7890</string>
+    <string name="auth_phone_placeholder" tools:ignore="TypographyDashes">812-3456-7890</string>
     <string name="auth_phone_helper">Kami akan mengirimkan kode OTP 6 digit melalui SMS.</string>
     <string name="auth_btn_send_otp">Masuk dengan OTP SMS</string>
     <string name="auth_divider_or">atau</string>
@@ -93,7 +93,7 @@
     <string name="pin_enter_title">Masukkan PIN Dompetku</string>
     <string name="pin_enter_subtitle">Masukkan 6 digit PIN untuk membuka aplikasi.</string>
     <string name="pin_enter_verifying">Memeriksa PIN…</string>
-    <string name="pin_enter_wrong_remaining">PIN salah. Sisa %1$d percobaan lagi.</string>
+    <string name="pin_enter_wrong_remaining" tools:ignore="PluralsCandidate">PIN salah. Sisa %1$d percobaan lagi.</string>
     <string name="pin_enter_last_attempt_warning">PIN salah. Sisa 1 percobaan terakhir sebelum keluar otomatis.</string>
     <string name="pin_enter_lockout_title">Terlalu banyak percobaan salah</string>
     <string name="pin_enter_lockout_countdown">Tunggu %1$s sebelum mencoba kembali.</string>

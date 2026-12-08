@@ -11,6 +11,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -62,6 +64,7 @@ class PinManager(
     private val iterations: Int = PBKDF2_ITERATIONS,
 ) {
     private val secureRandom = SecureRandom()
+    private val mutex = Mutex()
 
     val hasPinFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         !prefs[KEY_PIN_BLOB].isNullOrBlank()
@@ -69,18 +72,18 @@ class PinManager(
 
     suspend fun hasPin(): Boolean = hasPinFlow.first()
 
-    suspend fun getLockoutState(): PinLockoutState {
+    suspend fun getLockoutState(): PinLockoutState = mutex.withLock {
         val prefs = dataStore.data.first()
         val failCount = prefs[KEY_FAIL_COUNT] ?: 0
         val lockoutUntil = prefs[KEY_LOCKOUT_UNTIL_MS] ?: 0L
-        val remaining = computeRemainingLockoutMillis(lockoutUntil, clock())
-        return PinLockoutState(
+        val remaining = resolveRemainingLockoutLocked(lockoutUntil, clock())
+        PinLockoutState(
             failCount = failCount,
             remainingLockoutMillis = remaining,
         )
     }
 
-    suspend fun setPin(pin: String) {
+    suspend fun setPin(pin: String, ownerUid: String? = null) = mutex.withLock {
         require(isValidPinFormat(pin)) { "PIN harus tepat 6 digit angka" }
 
         val encodedBlob = withContext(computeDispatcher) {
@@ -109,18 +112,37 @@ class PinManager(
             prefs[KEY_PIN_BLOB] = encodedBlob
             prefs[KEY_FAIL_COUNT] = 0
             prefs[KEY_LOCKOUT_UNTIL_MS] = 0L
+            if (!ownerUid.isNullOrBlank()) {
+                prefs[KEY_OWNER_UID] = ownerUid
+            } else {
+                prefs.remove(KEY_OWNER_UID)
+            }
         }
     }
 
-    suspend fun verify(pin: String): PinVerifyResult {
+    /**
+     * Menghapus PIN lokal jika tersimpan untuk akun Firebase lain agar pergantian akun
+     * di perangkat yang sama selalu meminta pembuatan PIN baru.
+     */
+    suspend fun clearPinIfDifferentUser(uid: String): Boolean = mutex.withLock {
+        val prefs = dataStore.data.first()
+        val storedOwner = prefs[KEY_OWNER_UID]
+        if (!storedOwner.isNullOrBlank() && storedOwner != uid) {
+            clearPinLocked()
+            return@withLock true
+        }
+        false
+    }
+
+    suspend fun verify(pin: String): PinVerifyResult = mutex.withLock {
         val prefs = dataStore.data.first()
         val now = clock()
         val failCount = prefs[KEY_FAIL_COUNT] ?: 0
         val lockoutUntil = prefs[KEY_LOCKOUT_UNTIL_MS] ?: 0L
 
-        val remainingLockout = computeRemainingLockoutMillis(lockoutUntil, now)
+        val remainingLockout = resolveRemainingLockoutLocked(lockoutUntil, now)
         if (remainingLockout > 0L) {
-            return PinVerifyResult.LockedOut(
+            return@withLock PinVerifyResult.LockedOut(
                 remainingMillis = remainingLockout,
                 failCount = failCount,
             )
@@ -128,7 +150,7 @@ class PinManager(
 
         val encodedBlob = prefs[KEY_PIN_BLOB]
         if (encodedBlob.isNullOrBlank()) {
-            return PinVerifyResult.NotSet
+            return@withLock PinVerifyResult.NotSet
         }
 
         val decryptedPayload = try {
@@ -137,15 +159,15 @@ class PinManager(
                 pinCipher.decrypt(rawCiphertext)
             }
         } catch (_: Exception) {
-            clearPin()
+            clearPinLocked()
             pinCipher.resetKey()
-            return PinVerifyResult.CorruptedReset
+            return@withLock PinVerifyResult.CorruptedReset
         }
 
         if (decryptedPayload.size != SALT_BYTES + HASH_BYTES) {
             decryptedPayload.fill(0)
-            clearPin()
-            return PinVerifyResult.CorruptedReset
+            clearPinLocked()
+            return@withLock PinVerifyResult.CorruptedReset
         }
 
         val isMatch = try {
@@ -173,18 +195,18 @@ class PinManager(
                 mutablePrefs[KEY_FAIL_COUNT] = 0
                 mutablePrefs[KEY_LOCKOUT_UNTIL_MS] = 0L
             }
-            return PinVerifyResult.Success
+            return@withLock PinVerifyResult.Success
         }
 
         val newFailCount = failCount + 1
-        return when {
+        when {
             newFailCount >= MAX_ATTEMPTS -> {
-                clearPin()
+                clearPinLocked()
                 PinVerifyResult.MaxAttemptsExceeded
             }
 
             newFailCount == LOCKOUT_TRIGGER_ATTEMPTS -> {
-                val newLockoutUntil = now + LOCKOUT_DURATION_MS
+                val newLockoutUntil = clock() + LOCKOUT_DURATION_MS
                 dataStore.edit { mutablePrefs ->
                     mutablePrefs[KEY_FAIL_COUNT] = newFailCount
                     mutablePrefs[KEY_LOCKOUT_UNTIL_MS] = newLockoutUntil
@@ -208,12 +230,35 @@ class PinManager(
         }
     }
 
-    suspend fun clearPin() {
+    suspend fun clearPin() = mutex.withLock {
+        clearPinLocked()
+    }
+
+    private suspend fun clearPinLocked() {
         dataStore.edit { prefs ->
             prefs.remove(KEY_PIN_BLOB)
             prefs.remove(KEY_FAIL_COUNT)
             prefs.remove(KEY_LOCKOUT_UNTIL_MS)
+            prefs.remove(KEY_OWNER_UID)
         }
+    }
+
+    /**
+     * Menghitung sisa waktu jeda. Jika jam sistem sempat dimundurkan saat jeda aktif,
+     * jangkar `KEY_LOCKOUT_UNTIL_MS` ikut disesuaikan ke `nowMs + 30 detik` agar pengguna
+     * tidak terjebak jeda tanpa batas.
+     */
+    private suspend fun resolveRemainingLockoutLocked(lockoutUntilMs: Long, nowMs: Long): Long {
+        if (lockoutUntilMs <= 0L || nowMs >= lockoutUntilMs) return 0L
+        val diff = lockoutUntilMs - nowMs
+        if (diff > LOCKOUT_DURATION_MS) {
+            val clampedUntil = nowMs + LOCKOUT_DURATION_MS
+            dataStore.edit { mutablePrefs ->
+                mutablePrefs[KEY_LOCKOUT_UNTIL_MS] = clampedUntil
+            }
+            return LOCKOUT_DURATION_MS
+        }
+        return diff
     }
 
     private fun deriveHash(pin: String, salt: ByteArray): ByteArray {
@@ -226,11 +271,6 @@ class PinManager(
             spec.clearPassword()
             pinChars.fill('\u0000')
         }
-    }
-
-    private fun computeRemainingLockoutMillis(lockoutUntilMs: Long, nowMs: Long): Long {
-        if (lockoutUntilMs <= 0L || nowMs >= lockoutUntilMs) return 0L
-        return (lockoutUntilMs - nowMs).coerceAtMost(LOCKOUT_DURATION_MS)
     }
 
     companion object {
@@ -248,6 +288,7 @@ class PinManager(
         internal val KEY_PIN_BLOB = stringPreferencesKey("pin_blob_v1")
         internal val KEY_FAIL_COUNT = intPreferencesKey("pin_fail_count")
         internal val KEY_LOCKOUT_UNTIL_MS = longPreferencesKey("pin_lockout_until_ms")
+        internal val KEY_OWNER_UID = stringPreferencesKey("pin_owner_uid")
 
         fun isValidPinFormat(pin: String): Boolean {
             return pin.length == PIN_LENGTH && pin.all { it in '0'..'9' }

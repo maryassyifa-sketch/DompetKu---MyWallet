@@ -14,12 +14,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,16 +74,27 @@ fun CreatePinScreen(
             .background(DompetkuColors.Background)
             .amberHeaderGlow(),
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = DompetkuDimens.ScreenPaddingH),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .navigationBarsPadding(),
         ) {
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
+            val viewportHeight = maxHeight
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = viewportHeight)
+                    .padding(horizontal = DompetkuDimens.ScreenPaddingH),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
 
             // Bar atas: tombol kembali (hanya di langkah 2) + pil indikator langkah
             Box(
@@ -277,17 +290,24 @@ fun CreatePinScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f, fill = true))
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
+                }
 
-            PinPad(
-                onDigitClick = onDigitClick,
-                onBackspaceClick = onBackspaceClick,
-                enabled = !uiState.isSavingPin,
-                backspaceEnabled = uiState.createPinInput.isNotEmpty(),
-            )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
 
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
+                    PinPad(
+                        onDigitClick = onDigitClick,
+                        onBackspaceClick = onBackspaceClick,
+                        enabled = !uiState.isSavingPin,
+                        backspaceEnabled = uiState.createPinInput.isNotEmpty(),
+                    )
+
+                    Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
+                }
+            }
         }
     }
 }

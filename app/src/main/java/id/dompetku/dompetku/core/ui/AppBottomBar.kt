@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dompetku.dompetku.R
@@ -178,8 +179,16 @@ private fun BottomBarItem(
     )
 
     val fontScale = LocalDensity.current.fontScale
-    val baseActiveSp = if (isCompactWidth || fontScale > 1.15f) 11.sp else 12.5.sp
-    val baseInactiveSp = if (isCompactWidth || fontScale > 1.15f) 9.5.sp else 10.5.sp
+    val baseActiveSp = when {
+        isCompactWidth && fontScale > 1.15f -> 9.8.sp
+        isCompactWidth || fontScale > 1.15f -> 11.sp
+        else -> 12.5.sp
+    }
+    val baseInactiveSp = when {
+        isCompactWidth && fontScale > 1.15f -> 8.8.sp
+        isCompactWidth || fontScale > 1.15f -> 9.5.sp
+        else -> 10.5.sp
+    }
     val animatedFontSizeSp by animateFloatAsState(
         targetValue = if (selected) baseActiveSp.value else baseInactiveSp.value,
         animationSpec = tween(durationMillis = 160),
@@ -211,7 +220,7 @@ private fun BottomBarItem(
     ) {
         Box(
             modifier = Modifier
-                .offset(y = iconLift)
+                .offset { IntOffset(0, iconLift.roundToPx()) }
                 .size(DompetkuDimens.BottomBarIconSize)
                 .graphicsLayer {
                     scaleX = iconScale

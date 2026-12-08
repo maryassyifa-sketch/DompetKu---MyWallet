@@ -10,6 +10,7 @@ object DompetkuColors {
     val Primary = Color(0xFFFDAE27)
     val PrimaryVibrant = Color(0xFFFFAA00)
     val PrimaryGlow = Color(0xFFFD980A)
+    val PrimaryGlowGold = Color(0xFFFDBA3D)
     val PrimaryGlowMid = Color(0xFFFCD989)
     val PrimaryGlowSoft = Color(0xFFFAEBD5)
     val PrimaryGlowWarm = Color(0xFFFADBB8)

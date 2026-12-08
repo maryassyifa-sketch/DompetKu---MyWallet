@@ -79,6 +79,9 @@ class AuthRepository @Inject constructor(
                 token: PhoneAuthProvider.ForceResendingToken,
             ) {
                 trySend(PhoneAuthEvent.CodeSent(verificationId, token))
+            }
+
+            override fun onCodeAutoRetrievalTimeOut(verificationId: String) {
                 close()
             }
         }

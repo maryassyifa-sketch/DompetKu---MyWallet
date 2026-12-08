@@ -309,7 +309,7 @@ fun LoginScreen(
                 // Tombol Google Sign-In
                 SecondaryPillButton(
                     text = stringResource(R.string.auth_btn_google),
-                    onClick = { onGoogleSignInClick(context) },
+                    onClick = { onGoogleSignInClick(activity ?: context) },
                     enabled = !uiState.isBusy,
                     loading = uiState.isLoadingGoogle,
                     leadingIcon = {

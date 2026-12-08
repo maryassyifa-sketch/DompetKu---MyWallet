@@ -42,6 +42,7 @@ data class PinUiState(
     // Enter PIN state
     val enterPinInput: String = "",
     val isVerifyingPin: Boolean = false,
+    val isSigningOut: Boolean = false,
     val failCount: Int = 0,
     val remainingAttempts: Int = PinManager.MAX_ATTEMPTS,
     val lockoutSecondsRemaining: Int = 0,
@@ -54,10 +55,10 @@ data class PinUiState(
         get() = lockoutSecondsRemaining > 0
 
     val canInputCreate: Boolean
-        get() = !isSavingPin && createPinInput.length < PinManager.PIN_LENGTH
+        get() = !isSavingPin && !isSigningOut && createPinInput.length < PinManager.PIN_LENGTH
 
     val canInputEnter: Boolean
-        get() = !isVerifyingPin && !isLockedOut && enterPinInput.length < PinManager.PIN_LENGTH
+        get() = !isVerifyingPin && !isSigningOut && !isLockedOut && enterPinInput.length < PinManager.PIN_LENGTH
 }
 
 sealed interface PinNavEvent {
@@ -85,6 +86,7 @@ class PinViewModel @Inject constructor(
     // Disimpan sementara hanya selama alur konfirmasi buat PIN dan langsung dihapus setelah selesai.
     private var pendingFirstPin: String? = null
     private var lockoutCountdownJob: Job? = null
+    private var refreshLockoutJob: Job? = null
     private var stepTransitionJob: Job? = null
 
     init {
@@ -101,6 +103,23 @@ class PinViewModel @Inject constructor(
                 }
             }
         }
+        authRepository.currentUser?.uid?.let { uid ->
+            viewModelScope.launch {
+                pinManager.clearPinIfDifferentUser(uid)
+            }
+        }
+    }
+
+    suspend fun ensurePinBelongsToUser(uid: String): Boolean {
+        val cleared = pinManager.clearPinIfDifferentUser(uid)
+        if (cleared) {
+            _uiState.update { it.copy(hasPin = false) }
+        }
+        return !cleared && pinManager.hasPin()
+    }
+
+    fun onSignOutHandled() {
+        _uiState.update { it.copy(isSigningOut = false) }
     }
 
     fun resetCreateFlow() {
@@ -185,7 +204,11 @@ class PinViewModel @Inject constructor(
 
     private fun confirmAndSavePin(confirmationPin: String) {
         val expected = pendingFirstPin
-        if (expected == null || expected != confirmationPin) {
+        if (expected == null) {
+            resetCreateFlow()
+            return
+        }
+        if (expected != confirmationPin) {
             _uiState.update {
                 it.copy(
                     createPinInput = "",
@@ -205,13 +228,17 @@ class PinViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
-                pinManager.setPin(confirmationPin)
+                pinManager.setPin(
+                    pin = confirmationPin,
+                    ownerUid = authRepository.currentUser?.uid,
+                )
                 pendingFirstPin = null
                 appLockObserver.unlock()
                 _uiState.update {
                     it.copy(
                         hasPin = true,
                         isLocked = false,
+                        isSigningOut = false,
                         createStep = CreatePinStep.ENTER_NEW,
                         createPinInput = "",
                         isSavingPin = false,
@@ -234,36 +261,44 @@ class PinViewModel @Inject constructor(
     }
 
     fun refreshLockoutState(clearInput: Boolean = true) {
-        viewModelScope.launch {
+        refreshLockoutJob?.cancel()
+        refreshLockoutJob = viewModelScope.launch {
             val lockoutState = pinManager.getLockoutState()
-            val remainingSec = millisToCeilSeconds(lockoutState.remainingLockoutMillis)
-            _uiState.update {
-                it.copy(
-                    enterPinInput = if (clearInput || remainingSec > 0) "" else it.enterPinInput,
-                    failCount = lockoutState.failCount,
-                    remainingAttempts = lockoutState.remainingAttempts,
-                    lockoutSecondsRemaining = remainingSec,
-                    enterErrorRes = when {
-                        remainingSec > 0 -> null
-                        lockoutState.failCount == PinManager.MAX_ATTEMPTS - 1 ->
-                            R.string.pin_enter_last_attempt_warning
-                        lockoutState.failCount > 0 -> R.string.pin_enter_wrong_remaining
-                        else -> null
-                    },
-                    enterErrorFormatArg = if (remainingSec == 0 &&
-                        lockoutState.failCount in 1..(PinManager.MAX_ATTEMPTS - 2)
-                    ) {
-                        lockoutState.remainingAttempts
-                    } else {
-                        null
-                    },
-                )
-            }
-            if (remainingSec > 0) {
-                startLockoutCountdown(remainingSec)
+            applyLockoutState(lockoutState = lockoutState, clearInput = clearInput)
+            if (lockoutState.isLockedOut) {
+                startLockoutCountdown()
             } else {
                 lockoutCountdownJob?.cancel()
             }
+        }
+    }
+
+    private fun applyLockoutState(
+        lockoutState: id.dompetku.dompetku.core.security.PinLockoutState,
+        clearInput: Boolean,
+    ) {
+        val remainingSec = millisToCeilSeconds(lockoutState.remainingLockoutMillis)
+        _uiState.update {
+            it.copy(
+                enterPinInput = if (clearInput || remainingSec > 0) "" else it.enterPinInput,
+                failCount = lockoutState.failCount,
+                remainingAttempts = lockoutState.remainingAttempts,
+                lockoutSecondsRemaining = remainingSec,
+                enterErrorRes = when {
+                    remainingSec > 0 -> null
+                    lockoutState.failCount == PinManager.MAX_ATTEMPTS - 1 ->
+                        R.string.pin_enter_last_attempt_warning
+                    lockoutState.failCount > 0 -> R.string.pin_enter_wrong_remaining
+                    else -> null
+                },
+                enterErrorFormatArg = if (remainingSec == 0 &&
+                    lockoutState.failCount in 1..(PinManager.MAX_ATTEMPTS - 2)
+                ) {
+                    lockoutState.remainingAttempts
+                } else {
+                    null
+                },
+            )
         }
     }
 
@@ -352,17 +387,17 @@ class PinViewModel @Inject constructor(
                             enterShakeTrigger = it.enterShakeTrigger + 1,
                         )
                     }
-                    startLockoutCountdown(seconds)
+                    startLockoutCountdown()
                 }
 
                 PinVerifyResult.MaxAttemptsExceeded -> {
                     lockoutCountdownJob?.cancel()
-                    authRepository.signOut()
-                    appLockObserver.lockNow()
+                    refreshLockoutJob?.cancel()
                     _uiState.update {
                         it.copy(
                             hasPin = false,
                             isLocked = true,
+                            isSigningOut = true,
                             enterPinInput = "",
                             isVerifyingPin = false,
                             failCount = 0,
@@ -372,6 +407,8 @@ class PinViewModel @Inject constructor(
                             enterErrorFormatArg = null,
                         )
                     }
+                    authRepository.signOut()
+                    appLockObserver.lockNow()
                     _navEvents.tryEmit(PinNavEvent.ForcedSignOut)
                 }
 
@@ -411,36 +448,57 @@ class PinViewModel @Inject constructor(
     }
 
     fun confirmForgotPin() {
+        if (_uiState.value.isSigningOut) return
         viewModelScope.launch {
             lockoutCountdownJob?.cancel()
+            refreshLockoutJob?.cancel()
             pendingFirstPin = null
-            pinManager.clearPin()
+            _uiState.update {
+                it.copy(
+                    isSigningOut = true,
+                    showForgotPinDialog = false,
+                    enterPinInput = "",
+                    isVerifyingPin = false,
+                )
+            }
+            // Keluar dari sesi Firebase LEBIH DULU sebelum menghapus PIN agar penjaga navigasi
+            // tidak sempat berkedip ke CreatePinScreen.
             authRepository.signOut()
+            pinManager.clearPin()
             appLockObserver.lockNow()
             _uiState.update {
                 it.copy(
                     hasPin = false,
                     isLocked = true,
-                    enterPinInput = "",
-                    isVerifyingPin = false,
                     failCount = 0,
                     remainingAttempts = PinManager.MAX_ATTEMPTS,
                     lockoutSecondsRemaining = 0,
                     enterErrorRes = null,
                     enterErrorFormatArg = null,
-                    showForgotPinDialog = false,
                 )
             }
             _navEvents.tryEmit(PinNavEvent.ForgotPinSignOut)
         }
     }
 
-    private fun startLockoutCountdown(initialSeconds: Int) {
+    private fun startLockoutCountdown() {
         lockoutCountdownJob?.cancel()
         lockoutCountdownJob = viewModelScope.launch {
-            for (sec in initialSeconds downTo 0) {
-                _uiState.update { it.copy(lockoutSecondsRemaining = sec) }
-                if (sec > 0) delay(1_000L)
+            while (true) {
+                val lockoutState = pinManager.getLockoutState()
+                val remainingMs = lockoutState.remainingLockoutMillis
+                if (remainingMs <= 0L) {
+                    applyLockoutState(lockoutState = lockoutState, clearInput = false)
+                    break
+                }
+                _uiState.update {
+                    it.copy(
+                        lockoutSecondsRemaining = millisToCeilSeconds(remainingMs),
+                        failCount = lockoutState.failCount,
+                        remainingAttempts = lockoutState.remainingAttempts,
+                    )
+                }
+                delay(remainingMs.coerceAtMost(500L).coerceAtLeast(50L))
             }
         }
     }

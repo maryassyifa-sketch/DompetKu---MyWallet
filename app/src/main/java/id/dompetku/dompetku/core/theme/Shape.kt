@@ -4,13 +4,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -51,7 +51,7 @@ object DompetkuDimens {
     val ScreenPaddingH = 16.dp
     val HeaderTitleTopOffset = 22.dp
     val HeaderTitleBottomGap = 20.dp
-    val HeaderGlowHeight = 180.dp
+    val HeaderGlowHeight = 136.dp
     val SectionGap = 24.dp
 
     val BottomBarMinHeight = 66.dp
@@ -98,48 +98,36 @@ fun Modifier.subtleCardShadow(
 )
 
 /**
- * Gradien radial amber-emas pojok kanan-atas yang menembus area status bar edge-to-edge,
- * identik dengan hasil sampling kisi piksel 2D dari Dompet.jpeg, Transaksi.jpeg, dan Kartu.jpeg
- * (docs/DESIGN_SPEC.md bagian 2.1).
+ * Gradien radial eliptis amber-emas pojok kanan-atas yang menembus area status bar edge-to-edge,
+ * terkalibrasi terhadap sampling piksel 2D dari Dompet.jpeg, Transaksi.jpeg, dan Kartu.jpeg
+ * (docs/DESIGN_SPEC.md bagian 2.1): memudar mulus ke #F9F9F9 tanpa tepi keras ataupun abu-abu.
  */
 fun Modifier.amberHeaderGlow(
     glowHeight: Dp = DompetkuDimens.HeaderGlowHeight,
-): Modifier = composed {
-    drawBehind {
-        val hPx = glowHeight.toPx().coerceAtMost(size.height)
-        val wPx = size.width
-        if (wPx > 0f && hPx > 0f) {
-            // Lapisan 1: cahaya radial utama dari pojok kanan-atas (#FD980A -> #FCD989 -> #FAEBD5 -> transparan)
-            val primaryBrush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.00f to DompetkuColors.PrimaryGlow,
-                    0.34f to DompetkuColors.PrimaryGlowMid,
-                    0.66f to DompetkuColors.PrimaryGlowSoft,
-                    1.00f to Color.Transparent,
-                ),
-                center = Offset(x = wPx * 1.02f, y = -hPx * 0.14f),
-                radius = wPx * 1.12f,
-            )
+): Modifier = drawBehind {
+    val hPx = glowHeight.toPx().coerceAtMost(size.height)
+    val wPx = size.width
+    if (wPx > 0f && hPx > 0f) {
+        val rx = wPx * 1.08f
+        val scaleY = hPx / rx
+        val ellipticalBrush = Brush.radialGradient(
+            colorStops = arrayOf(
+                0.00f to DompetkuColors.PrimaryGlow,
+                0.28f to DompetkuColors.PrimaryGlowGold,
+                0.56f to DompetkuColors.PrimaryGlowMid,
+                0.82f to DompetkuColors.PrimaryGlowSoft,
+                1.00f to DompetkuColors.Background.copy(alpha = 0f),
+            ),
+            center = Offset(x = wPx, y = 0f),
+            radius = rx,
+        )
+        withTransform({
+            scale(scaleX = 1f, scaleY = scaleY, pivot = Offset.Zero)
+        }) {
             drawRect(
-                brush = primaryBrush,
+                brush = ellipticalBrush,
                 topLeft = Offset.Zero,
-                size = androidx.compose.ui.geometry.Size(wPx, hPx),
-            )
-
-            // Lapisan 2: sapuan hangat lembut melintang di sisi atas agar sudut kiri atas tetap #F9F2E8 lalu memudar ke #F9F9F9
-            val topFadeBrush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0.00f to DompetkuColors.PrimaryGlowSoft.copy(alpha = 0.55f),
-                    0.55f to DompetkuColors.PrimaryGlowSoft.copy(alpha = 0.15f),
-                    1.00f to Color.Transparent,
-                ),
-                startY = 0f,
-                endY = hPx * 0.72f,
-            )
-            drawRect(
-                brush = topFadeBrush,
-                topLeft = Offset.Zero,
-                size = androidx.compose.ui.geometry.Size(wPx, hPx * 0.72f),
+                size = Size(wPx, rx),
             )
         }
     }
