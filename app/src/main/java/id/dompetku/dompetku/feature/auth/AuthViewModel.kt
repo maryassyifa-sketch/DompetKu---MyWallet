@@ -381,6 +381,16 @@ class AuthViewModel @Inject constructor(
         _uiState.value = AuthUiState(isAuthenticated = false)
     }
 
+    fun showForcedLogoutNotice() {
+        countdownJob?.cancel()
+        resendToken = null
+        isActiveSignInFlow = false
+        _uiState.value = AuthUiState(
+            isAuthenticated = false,
+            errorMessageRes = R.string.auth_forced_logout_pin,
+        )
+    }
+
     private fun startResendCountdown() {
         countdownJob?.cancel()
         countdownJob = viewModelScope.launch {

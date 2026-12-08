@@ -20,12 +20,14 @@
     <string name="state_error_title">Terjadi kendala</string>
     <string name="state_error_default">Gagal memuat halaman. Periksa koneksi internetmu lalu coba lagi.</string>
     <string name="action_retry">Coba Lagi</string>
+    <string name="action_cancel">Batal</string>
     <string name="cd_back">Kembali</string>
     <string name="cd_dompetku_logo">Logo Dompetku</string>
     <string name="cd_empty_illustration">Ilustrasi halaman kosong</string>
     <string name="cd_error_illustration">Ilustrasi terjadi kesalahan</string>
     <string name="cd_security_lock">Ikon keamanan PIN</string>
     <string name="cd_google_logo">Logo Google</string>
+    <string name="cd_pin_backspace">Hapus angka PIN</string>
 
     <!-- M0 empty tab messages -->
     <string name="empty_home_title">Ringkasan Beranda Belum Tersedia</string>
@@ -74,4 +76,30 @@
     <string name="auth_error_phone_failed">Gagal mengirim kode OTP. Pastikan nomor HP benar dan SHA-1 sudah terdaftar di Firebase.</string>
     <string name="auth_error_session_missing">Sesi verifikasi tidak ditemukan. Minta kode OTP baru.</string>
     <string name="auth_error_setup_profile">Berhasil masuk, tetapi gagal menyiapkan data akun. Coba lagi.</string>
+    <string name="auth_forced_logout_pin">Sesi dikeluarkan karena PIN salah 5 kali. Silakan masuk kembali.</string>
+
+    <!-- M2 PIN Security -->
+    <string name="pin_step_1">Langkah 1 dari 2</string>
+    <string name="pin_step_2">Langkah 2 dari 2</string>
+    <string name="pin_create_title">Buat PIN Keamanan</string>
+    <string name="pin_create_subtitle">Pilih 6 digit angka yang mudah diingat namun sulit ditebak.</string>
+    <string name="pin_confirm_title">Konfirmasi PIN</string>
+    <string name="pin_confirm_subtitle">Masukkan kembali 6 digit PIN yang baru kamu buat.</string>
+    <string name="pin_create_mismatch">PIN konfirmasi tidak cocok. Coba masukkan kembali.</string>
+    <string name="pin_create_save_error">Gagal menyimpan PIN keamanan. Silakan coba lagi.</string>
+    <string name="pin_create_saving">Menyimpan PIN terenkripsi…</string>
+    <string name="pin_create_restart">Ulangi dari awal</string>
+
+    <string name="pin_enter_title">Masukkan PIN Dompetku</string>
+    <string name="pin_enter_subtitle">Masukkan 6 digit PIN untuk membuka aplikasi.</string>
+    <string name="pin_enter_verifying">Memeriksa PIN…</string>
+    <string name="pin_enter_wrong_remaining">PIN salah. Sisa %1$d percobaan lagi.</string>
+    <string name="pin_enter_last_attempt_warning">PIN salah. Sisa 1 percobaan terakhir sebelum keluar otomatis.</string>
+    <string name="pin_enter_lockout_title">Terlalu banyak percobaan salah</string>
+    <string name="pin_enter_lockout_countdown">Tunggu %1$s sebelum mencoba kembali.</string>
+    <string name="pin_enter_corrupted_reset">Kunci keamanan perangkat berubah. Silakan buat PIN baru.</string>
+    <string name="pin_forgot_btn">Lupa PIN?</string>
+    <string name="pin_forgot_dialog_title">Lupa PIN Keamanan?</string>
+    <string name="pin_forgot_dialog_body">PIN tersimpan terenkripsi hanya di perangkat ini. Untuk membuat PIN baru, kamu perlu keluar dan masuk ulang dengan nomor HP atau akun Google.</string>
+    <string name="pin_forgot_dialog_confirm">Keluar &amp; Masuk Ulang</string>
 </resources>
