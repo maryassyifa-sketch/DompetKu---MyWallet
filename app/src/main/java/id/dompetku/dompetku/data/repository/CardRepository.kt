@@ -99,6 +99,10 @@ class CardRepository @Inject constructor(
             snapshotRegistration = cardsCollection(uid)
                 .addSnapshotListener { snapshot, error ->
                     if (error != null) {
+                        // Abaikan PERMISSION_DENIED dari listener lama saat pengguna keluar / ganti akun.
+                        if (firebaseAuth.currentUser?.uid != uid) {
+                            return@addSnapshotListener
+                        }
                         close(error)
                         return@addSnapshotListener
                     }

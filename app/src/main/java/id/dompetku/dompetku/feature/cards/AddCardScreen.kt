@@ -150,9 +150,7 @@ fun AddCardScreen(
     }
 
     val selectedPocket = uiState.activePockets.firstOrNull { it.id == selectedPocketId }
-    val canSubmit = holderName.trim().isNotEmpty() &&
-        selectedPocket != null &&
-        (last4Digits.isEmpty() || last4Digits.length == CardItem.LAST4_LENGTH)
+    val isLast4Partial = last4Digits.isNotEmpty() && last4Digits.length < CardItem.LAST4_LENGTH
 
     Column(
         modifier = modifier
@@ -256,7 +254,7 @@ fun AddCardScreen(
                                 last4 = last4Digits.takeIf { it.isNotEmpty() },
                                 animateEntrance = true,
                                 interactiveTilt = true,
-                                enableFreeHorizontalTilt = true,
+                                tiltMode = CardTiltMode.HORIZONTAL_ONLY,
                                 modifier = Modifier
                                     .width(152.dp)
                                     .graphicsLayer {
@@ -461,11 +459,21 @@ fun AddCardScreen(
 
                             // Input 4 Digit Label (Opsional)
                             Column {
-                                Text(
-                                    text = stringResource(R.string.cards_add_last4_label),
-                                    style = DompetkuTextStyles.PocketBalance,
-                                    color = DompetkuColors.TextHeading,
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.cards_add_last4_label),
+                                        style = DompetkuTextStyles.PocketBalance,
+                                        color = DompetkuColors.TextHeading,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.cards_add_last4_counter, last4Digits.length),
+                                        style = DompetkuTextStyles.PocketSubtitle,
+                                        color = if (isLast4Partial) DompetkuColors.Expense else DompetkuColors.TextSecondary,
+                                    )
+                                }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Box(
                                     modifier = Modifier
@@ -473,6 +481,11 @@ fun AddCardScreen(
                                         .heightIn(min = DompetkuDimens.InputHeight)
                                         .clip(DompetkuRadii.InputField)
                                         .background(DompetkuColors.SurfaceInput)
+                                        .border(
+                                            width = if (isLast4Partial) 1.5.dp else 0.dp,
+                                            color = if (isLast4Partial) DompetkuColors.Expense else Color.Transparent,
+                                            shape = DompetkuRadii.InputField,
+                                        )
                                         .padding(horizontal = DompetkuDimens.SpaceMd, vertical = 14.dp),
                                     contentAlignment = Alignment.CenterStart,
                                 ) {
@@ -532,7 +545,7 @@ fun AddCardScreen(
                 ) {
                     PrimaryButton(
                         text = stringResource(R.string.cards_add_submit_btn),
-                        enabled = canSubmit,
+                        enabled = !uiState.isSubmitting,
                         loading = uiState.isSubmitting,
                         success = uiState.submitSucceeded,
                         onClick = {

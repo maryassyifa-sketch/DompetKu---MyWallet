@@ -250,14 +250,15 @@ fun Modifier.dompetkuAmbientBackground(
         val h = size.height
         if (w <= 0f || h <= 0f) return@drawBehind
 
-        // Gradasi 2-warna kedua yang sangat lembut di pojok kiri-bawah (hanya amber hangat -> transparan)
-        val bottomRadius = w * 0.95f
+        // Gradasi 2-warna kedua yang lembut di pojok kiri-bawah (ketat 2 warna: PrimaryGlow -> Background)
+        val bottomRadius = w * 1.02f
         val bottomGlow = Brush.radialGradient(
-            colors = listOf(
-                DompetkuColors.BackgroundAmberTint.copy(alpha = 0.36f),
-                DompetkuColors.Background.copy(alpha = 0f),
+            colorStops = arrayOf(
+                0.00f to DompetkuColors.PrimaryGlow.copy(alpha = 0.22f),
+                0.48f to DompetkuColors.PrimaryGlow.copy(alpha = 0.09f),
+                1.00f to DompetkuColors.Background.copy(alpha = 0f),
             ),
-            center = Offset(x = w * 0.06f, y = h * 0.88f),
+            center = Offset(x = w * 0.04f, y = h * 0.90f),
             radius = bottomRadius,
         )
         drawRect(
@@ -266,28 +267,44 @@ fun Modifier.dompetkuAmbientBackground(
             size = Size(w, bottomRadius.coerceAtMost(h)),
         )
 
-        // Pola titik halus (micro dot matrix) di tepi kanan-tengah & kiri-bawah yang sering kosong
-        val step = 18.dp.toPx()
-        val dotRadius = 1.35.dp.toPx()
-        val dotColor = DompetkuColors.PatternAmber.copy(alpha = 0.065f)
+        // Pola titik halus (micro dot matrix) di area kosong & polos yang terasa hangat namun tetap ringan
+        val step = 16.dp.toPx()
+        val dotRadius = 1.45.dp.toPx()
+        val dotBaseColor = DompetkuColors.PatternAmber
 
         // Klaster titik dekoratif sisi kanan-atas/tengah
         val topRightCols = 6
         val topRightRows = 5
         val startXTop = w - (topRightCols * step) - 10.dp.toPx()
-        val startYTop = headerGlowHeight.toPx() * 0.55f
+        val startYTop = headerGlowHeight.toPx() * 0.56f
         for (row in 0 until topRightRows) {
             for (col in 0 until topRightCols) {
                 val fade = (col + 1).toFloat() / topRightCols * (1f - row.toFloat() / (topRightRows + 1))
                 drawCircle(
-                    color = dotColor.copy(alpha = 0.085f * fade),
+                    color = dotBaseColor.copy(alpha = 0.16f * fade),
                     radius = dotRadius,
                     center = Offset(startXTop + col * step, startYTop + row * step),
                 )
             }
         }
 
-        // Klaster titik dekoratif + busur orbit halus sisi kiri-bawah (menghidupkan ruang polos)
+        // Klaster titik dekoratif sisi kiri-tengah (menghidupkan ruang polos samping kartu)
+        val midLeftCols = 4
+        val midLeftRows = 5
+        val startXMid = 12.dp.toPx()
+        val startYMid = h * 0.38f
+        for (row in 0 until midLeftRows) {
+            for (col in 0 until midLeftCols) {
+                val fade = (1f - col.toFloat() / (midLeftCols + 1)) * (1f - kotlin.math.abs(row - 2f) / 3.2f)
+                drawCircle(
+                    color = dotBaseColor.copy(alpha = 0.12f * fade.coerceAtLeast(0f)),
+                    radius = dotRadius,
+                    center = Offset(startXMid + col * step, startYMid + row * step),
+                )
+            }
+        }
+
+        // Klaster titik dekoratif sisi kiri-bawah (menghidupkan ruang polos di atas bottom bar)
         val bottomCols = 7
         val bottomRows = 5
         val startXBottom = 14.dp.toPx()
@@ -296,23 +313,23 @@ fun Modifier.dompetkuAmbientBackground(
             for (col in 0 until bottomCols) {
                 val fade = (1f - col.toFloat() / (bottomCols + 1)) * ((row + 1).toFloat() / bottomRows)
                 drawCircle(
-                    color = dotColor.copy(alpha = 0.075f * fade),
+                    color = dotBaseColor.copy(alpha = 0.15f * fade),
                     radius = dotRadius,
                     center = Offset(startXBottom + col * step, startYBottom + row * step),
                 )
             }
         }
 
-        // Busur konsentris tipis di ruang tengah-kanan (sangat halus)
+        // Busur konsentris tipis di ruang tengah-kanan (menambah kedalaman di bagian polos)
         val orbitCenter = Offset(w * 1.04f, h * 0.56f)
         drawCircle(
-            color = DompetkuColors.PatternAmber.copy(alpha = 0.055f),
+            color = DompetkuColors.PatternAmber.copy(alpha = 0.11f),
             radius = w * 0.30f,
             center = orbitCenter,
             style = Stroke(width = 1.dp.toPx()),
         )
         drawCircle(
-            color = DompetkuColors.PatternAmber.copy(alpha = 0.04f),
+            color = DompetkuColors.PatternAmber.copy(alpha = 0.08f),
             radius = w * 0.44f,
             center = orbitCenter,
             style = Stroke(width = 1.dp.toPx()),

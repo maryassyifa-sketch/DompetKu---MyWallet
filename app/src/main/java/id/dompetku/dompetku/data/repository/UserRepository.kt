@@ -46,6 +46,10 @@ class UserRepository @Inject constructor(
                 .document(uid)
                 .addSnapshotListener { snapshot, error ->
                     if (error != null) {
+                        // Abaikan PERMISSION_DENIED dari listener lama saat pengguna baru keluar / berganti sesi.
+                        if (firebaseAuth.currentUser?.uid != uid) {
+                            return@addSnapshotListener
+                        }
                         close(error)
                         return@addSnapshotListener
                     }

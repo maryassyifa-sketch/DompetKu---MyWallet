@@ -1,6 +1,12 @@
 package id.dompetku.dompetku.feature.home
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -51,6 +57,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +73,7 @@ import id.dompetku.dompetku.core.theme.DompetkuDimens
 import id.dompetku.dompetku.core.theme.DompetkuRadii
 import id.dompetku.dompetku.core.theme.DompetkuTextStyles
 import id.dompetku.dompetku.core.theme.DompetkuTheme
+import id.dompetku.dompetku.core.theme.LocalReduceMotion
 import id.dompetku.dompetku.core.theme.StaggeredEntrance
 import id.dompetku.dompetku.core.theme.dompetkuAmbientBackground
 import id.dompetku.dompetku.core.theme.pressScaleClickable
@@ -75,6 +84,7 @@ import id.dompetku.dompetku.core.ui.AnimatedEyeToggle
 import id.dompetku.dompetku.core.ui.ComingSoonBottomSheet
 import id.dompetku.dompetku.core.ui.ComingSoonMicroBadge
 import id.dompetku.dompetku.core.ui.EmptyState
+import id.dompetku.dompetku.core.ui.ErrorBanner
 import id.dompetku.dompetku.core.ui.ErrorStateCard
 import id.dompetku.dompetku.core.ui.HideBalanceText
 import id.dompetku.dompetku.core.ui.LoadingStateSkeleton
@@ -180,6 +190,17 @@ fun HomeScreen(
                     }
 
                     else -> {
+                        if (uiState.loadErrorRes != null) {
+                            ErrorBanner(
+                                message = stringResource(uiState.loadErrorRes),
+                                modifier = Modifier.pressScaleClickable(
+                                    pressedScale = 0.98f,
+                                    role = Role.Button,
+                                    onClick = onRetry,
+                                ),
+                            )
+                        }
+
                         // 2. Kartu Saldo Total (BalanceHeroCard) + 5 Aksi Cepat
                         StaggeredEntrance(index = 0) {
                             Column(
@@ -403,9 +424,11 @@ private fun HomeHeaderBar(
         }
 
         // Avatar inisial / foto Google + chevron kecil menuju Profile
+        val profileCd = stringResource(R.string.cd_profile_avatar)
         Row(
             modifier = Modifier
                 .clip(DompetkuRadii.Pill)
+                .semantics(mergeDescendants = true) { contentDescription = profileCd }
                 .pressScaleClickable(
                     pressedScale = 0.93f,
                     role = Role.Button,
@@ -437,7 +460,7 @@ private fun HomeHeaderBar(
                 if (!photoUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = photoUrl,
-                        contentDescription = stringResource(R.string.cd_profile_avatar),
+                        contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
@@ -447,7 +470,7 @@ private fun HomeHeaderBar(
             }
             Image(
                 painter = painterResource(id = R.drawable.ic_chevron_down),
-                contentDescription = stringResource(R.string.cd_profile_avatar),
+                contentDescription = null,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -556,8 +579,11 @@ fun BalanceHeroCard(
                 AnimatedEyeToggle(
                     hidden = hideBalance,
                     onToggle = onToggleHideBalance,
-                    iconSize = 20.dp,
-                    touchTargetSize = 32.dp,
+                    iconSize = 18.dp,
+                    touchTargetSize = 30.dp,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.28f)),
                 )
             }
 
@@ -843,13 +869,31 @@ private fun HomePromoBannerCard(
 
 @Composable
 private fun DompetkuBannerIllustration(modifier: Modifier = Modifier) {
+    val reduceMotion = LocalReduceMotion.current
+    val coinFloatOffset = if (reduceMotion) {
+        0f
+    } else {
+        val transition = rememberInfiniteTransition(label = "banner_coins_float")
+        val anim by transition.animateFloat(
+            initialValue = -2.4f,
+            targetValue = 2.4f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "coin_bob",
+        )
+        anim
+    }
+
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
+        val floatPx = coinFloatOffset.dp.toPx()
         val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
 
         // Koin melayang kanan-atas
-        val coin1Center = Offset(w * 0.66f, h * 0.22f)
+        val coin1Center = Offset(w * 0.66f, h * 0.22f + floatPx)
         drawCircle(color = DompetkuColors.IconActiveHighlight, radius = w * 0.14f, center = coin1Center)
         drawCircle(color = DompetkuColors.IconStroke, radius = w * 0.14f, center = coin1Center, style = stroke)
         drawLine(
@@ -860,13 +904,13 @@ private fun DompetkuBannerIllustration(modifier: Modifier = Modifier) {
             cap = StrokeCap.Round,
         )
 
-        // Koin melayang kanan-bawah
-        val coin2Center = Offset(w * 0.84f, h * 0.66f)
+        // Koin melayang kanan-bawah (fase berlawanan)
+        val coin2Center = Offset(w * 0.84f, h * 0.66f - floatPx * 0.8f)
         drawCircle(color = DompetkuColors.Primary, radius = w * 0.12f, center = coin2Center)
         drawCircle(color = DompetkuColors.IconStroke, radius = w * 0.12f, center = coin2Center, style = stroke)
 
         // Koin separuh masuk ke dompet
-        val coin3Center = Offset(w * 0.42f, h * 0.34f)
+        val coin3Center = Offset(w * 0.42f, h * 0.34f + floatPx * 0.45f)
         drawCircle(color = DompetkuColors.IconActiveHighlight, radius = w * 0.13f, center = coin3Center)
         drawCircle(color = DompetkuColors.IconStroke, radius = w * 0.13f, center = coin3Center, style = stroke)
 

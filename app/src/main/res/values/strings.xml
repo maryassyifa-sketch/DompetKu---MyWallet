@@ -425,6 +425,8 @@
     <string name="more_features_pdam">PDAM</string>
     <string name="more_features_zakat">Zakat</string>
     <string name="more_features_sedekah">Sedekah</string>
+    <string name="cd_more_features_view_grid">Tampilan kisi</string>
+    <string name="cd_more_features_view_list">Tampilan daftar</string>
 
     <!-- Rincian Transaksi (gaya struk referensi) -->
     <string name="trx_receipt_title">Rincian Transaksi</string>
@@ -474,6 +476,8 @@
     <string name="cards_delete_dialog_title">Hapus Kartu Ini?</string>
     <string name="cards_delete_dialog_body">Kartu tampilan \"%1$s\" akan dihapus. Saldo dan transaksi pada dompet terhubung tetap aman.</string>
     <string name="cards_delete_confirm">Hapus</string>
+    <string name="cards_deleted_snackbar">Kartu berhasil dihapus</string>
+    <string name="cards_pocket_archived_suffix"> · Diarsipkan</string>
 
     <string name="cards_add_title">Tambah Kartu</string>
     <string name="cards_add_preview_hint">Pratinjau langsung berubah saat kamu mengetik atau memilih tema.</string>
@@ -486,6 +490,7 @@
     <string name="cards_add_holder_counter">%1$d/40</string>
     <string name="cards_add_pocket_label">Dompet Terhubung</string>
     <string name="cards_add_last4_label">4 Digit Label (Opsional)</string>
+    <string name="cards_add_last4_counter">%1$d/4</string>
     <string name="cards_add_last4_hint">Contoh: 1697</string>
     <string name="cards_add_last4_helper">Hanya label tampilan, bukan nomor kartu debit sungguhan.</string>
     <string name="cards_add_submit_btn">Buat Kartu</string>

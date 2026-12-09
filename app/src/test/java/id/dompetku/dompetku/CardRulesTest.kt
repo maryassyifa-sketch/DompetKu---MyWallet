@@ -5,7 +5,11 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.QuerySnapshot
 import id.dompetku.dompetku.data.model.AppUser
 import id.dompetku.dompetku.data.model.CardItem
 import id.dompetku.dompetku.data.model.Pocket
@@ -28,7 +32,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -194,6 +200,8 @@ class CardRulesTest {
         val cardRepo = mockk<CardRepository> {
             every { observeAll() } returns flowOf(listOf(existingCard))
             coEvery { create("Arya Tabungan", "main", "9999", CardItem.THEME_DARK) } returns newCard
+            coEvery { delete("c1") } returns Unit
+            coEvery { delete("c_fail") } throws IllegalStateException("network")
         }
         val pocketRepo = mockk<PocketRepository> {
             every { observeAllRaw() } returns flowOf(listOf(mainPocket))
@@ -210,10 +218,12 @@ class CardRulesTest {
         assertEquals(existingCard, vm.uiState.value.featuredCard)
         assertEquals(750_000L, vm.uiState.value.pocketFor(existingCard)?.balance)
 
-        // Toggle hide balance
+        // Toggle & set hide balance
         assertFalse(vm.uiState.value.hideBalance)
         vm.toggleHideBalance()
         assertTrue(vm.uiState.value.hideBalance)
+        vm.setHideBalance(false)
+        assertFalse(vm.uiState.value.hideBalance)
 
         // Invalid form: empty holder name triggers error + shake
         vm.createCard("   ", "main", "1234", CardItem.THEME_CREAM)
@@ -232,6 +242,17 @@ class CardRulesTest {
         assertEquals(newCard, vm.uiState.value.createdCard)
         coVerify(exactly = 1) { cardRepo.create("Arya Tabungan", "main", "9999", CardItem.THEME_DARK) }
 
+        // Delete success invokes callback; delete failure sets actionErrorRes
+        var deletedCallbackFired = false
+        vm.deleteCard("c1") { deletedCallbackFired = true }
+        advanceUntilIdle()
+        assertTrue(deletedCallbackFired)
+        assertNull(vm.uiState.value.actionErrorRes)
+
+        vm.deleteCard("c_fail")
+        advanceUntilIdle()
+        assertEquals(R.string.cards_error_delete, vm.uiState.value.actionErrorRes)
+
         // Error stream path
         val failingCardRepo = mockk<CardRepository> {
             every { observeAll() } returns flow { throw IllegalStateException("offline") }
@@ -240,5 +261,50 @@ class CardRulesTest {
         advanceUntilIdle()
         assertFalse(failingVm.uiState.value.isLoading)
         assertNotNull(failingVm.uiState.value.loadErrorRes)
+    }
+
+    @Test
+    fun cardRepository_ignoresStalePermissionDeniedAfterSignOut() = runTest {
+        var activeUser: FirebaseUser? = mockk { every { uid } returns "uid_card_old" }
+        val authListenerSlot = slot<FirebaseAuth.AuthStateListener>()
+        val auth = mockk<FirebaseAuth>(relaxed = true) {
+            every { currentUser } answers { activeUser }
+            every { addAuthStateListener(capture(authListenerSlot)) } returns Unit
+        }
+        val snapshotListenerSlot = slot<EventListener<QuerySnapshot>>()
+        val registration = mockk<ListenerRegistration>(relaxed = true)
+        val cardsCol = mockk<CollectionReference> {
+            every { addSnapshotListener(capture(snapshotListenerSlot)) } returns registration
+        }
+        val userDoc = mockk<DocumentReference> {
+            every { collection(CardRepository.COLLECTION_CARDS) } returns cardsCol
+        }
+        val usersCol = mockk<CollectionReference> {
+            every { document("uid_card_old") } returns userDoc
+        }
+        val firestore = mockk<FirebaseFirestore> {
+            every { collection(UserRepository.COLLECTION_USERS) } returns usersCol
+        }
+
+        val repo = CardRepository(auth, firestore)
+        val emissions = mutableListOf<List<CardItem>>()
+        var streamError: Throwable? = null
+
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            try {
+                repo.observeAll().collect { emissions.add(it) }
+            } catch (t: Throwable) {
+                streamError = t
+            }
+        }
+
+        activeUser = null
+        val staleError = mockk<FirebaseFirestoreException>()
+        snapshotListenerSlot.captured.onEvent(null, staleError)
+        authListenerSlot.captured.onAuthStateChanged(auth)
+
+        assertNull("Stale PERMISSION_DENIED after sign-out must NOT close observeAll flow", streamError)
+        assertEquals(listOf(emptyList<CardItem>()), emissions)
+        job.cancel()
     }
 }

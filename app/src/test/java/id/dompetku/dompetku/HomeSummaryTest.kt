@@ -1,6 +1,15 @@
 package id.dompetku.dompetku
 
 import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.CollectionReference
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.EventListener
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.ListenerRegistration
 import id.dompetku.dompetku.data.model.AppUser
 import id.dompetku.dompetku.data.model.Pocket
 import id.dompetku.dompetku.data.model.TransactionEntry
@@ -11,11 +20,14 @@ import id.dompetku.dompetku.feature.home.HomeSummaryRules
 import id.dompetku.dompetku.feature.home.HomeViewModel
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -143,8 +155,10 @@ class HomeSummaryTest {
         assertFalse(state.hideBalance)
         vm.toggleHideBalance()
         assertTrue(vm.uiState.value.hideBalance)
-        vm.toggleHideBalance()
+        vm.setHideBalance(false)
         assertFalse(vm.uiState.value.hideBalance)
+        vm.setHideBalance(true)
+        assertTrue(vm.uiState.value.hideBalance)
 
         // Error path verification
         val failingTxRepo = mockk<TransactionRepository> {
@@ -154,5 +168,49 @@ class HomeSummaryTest {
         advanceUntilIdle()
         assertFalse(failingVm.uiState.value.isLoading)
         assertNotNull(failingVm.uiState.value.loadErrorRes)
+    }
+
+    @Test
+    fun userRepository_ignoresStalePermissionDeniedAfterSignOut() = runTest {
+        var activeUser: FirebaseUser? = mockk { every { uid } returns "uid_a" }
+        val authListenerSlot = slot<FirebaseAuth.AuthStateListener>()
+        val auth = mockk<FirebaseAuth>(relaxed = true) {
+            every { currentUser } answers { activeUser }
+            every { addAuthStateListener(capture(authListenerSlot)) } returns Unit
+        }
+        val snapshotListenerSlot = slot<EventListener<DocumentSnapshot>>()
+        val registration = mockk<ListenerRegistration>(relaxed = true)
+        val docRef = mockk<DocumentReference> {
+            every { addSnapshotListener(capture(snapshotListenerSlot)) } returns registration
+        }
+        val usersCol = mockk<CollectionReference> {
+            every { document("uid_a") } returns docRef
+        }
+        val firestore = mockk<FirebaseFirestore> {
+            every { collection(UserRepository.COLLECTION_USERS) } returns usersCol
+        }
+
+        val repo = UserRepository(auth, firestore)
+        val emitted = mutableListOf<AppUser?>()
+        var streamError: Throwable? = null
+
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            try {
+                repo.observeCurrentUser().collect { emitted.add(it) }
+            } catch (t: Throwable) {
+                streamError = t
+            }
+        }
+
+        // Simulate sign-out race: currentUser becomes null BEFORE AuthStateListener detaches,
+        // and Firestore delivers PERMISSION_DENIED on the old listener.
+        activeUser = null
+        val staleError = mockk<FirebaseFirestoreException>()
+        snapshotListenerSlot.captured.onEvent(null, staleError)
+        authListenerSlot.captured.onAuthStateChanged(auth)
+
+        assertNull("Stale listener error after sign-out must NOT kill callbackFlow", streamError)
+        assertEquals(listOf<AppUser?>(null), emitted)
+        job.cancel()
     }
 }

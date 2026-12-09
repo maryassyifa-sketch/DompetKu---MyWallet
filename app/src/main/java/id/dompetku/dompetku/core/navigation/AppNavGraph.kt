@@ -131,6 +131,13 @@ fun AppNavGraph(
                 }
 
                 is AuthNavEvent.Authenticated -> {
+                    // Mulai ulang seluruh observer Firestore untuk sesi baru agar tidak pernah macet
+                    // setelah logout / perpindahan akun.
+                    homeViewModel.startObserving()
+                    pocketsViewModel.startObservingPockets()
+                    transactionsViewModel.startObserving()
+                    cardsViewModel.startObserving()
+
                     val hasPinForUser = pinViewModel.ensurePinBelongsToUser(event.uid)
                     val target = if (hasPinForUser) {
                         if (pinViewModel.uiState.value.isLocked) Routes.PIN_ENTER else Routes.HOME
@@ -315,6 +322,13 @@ fun AppNavGraph(
         }
     }
 
+    val toggleSharedHideBalance: () -> Unit = {
+        val nextHidden = !homeUiState.hideBalance
+        homeViewModel.setHideBalance(nextHidden)
+        pocketsViewModel.setHideBalance(nextHidden)
+        cardsViewModel.setHideBalance(nextHidden)
+    }
+
     MainScaffold(
         currentRoute = currentRoute,
         showBottomBar = showBottomBar,
@@ -389,7 +403,7 @@ fun AppNavGraph(
             composable(Routes.HOME) {
                 HomeScreen(
                     uiState = homeUiState,
-                    onToggleHideBalance = homeViewModel::toggleHideBalance,
+                    onToggleHideBalance = toggleSharedHideBalance,
                     onProfileClick = { navigateToBottomTab(Routes.PROFILE) },
                     onPrimaryPocketClick = { pocketId ->
                         navController.navigate(Routes.pocketDetail(pocketId))
@@ -428,7 +442,7 @@ fun AppNavGraph(
                     uiState = pocketsUiState,
                     onSearchQueryChanged = pocketsViewModel::onSearchQueryChanged,
                     onFilterSelected = pocketsViewModel::onFilterSelected,
-                    onToggleHideBalance = pocketsViewModel::toggleHideBalance,
+                    onToggleHideBalance = toggleSharedHideBalance,
                     onAddPocketClick = {
                         pocketsViewModel.clearFormState()
                         navController.navigate(Routes.POCKETS_NEW)
@@ -592,7 +606,7 @@ fun AppNavGraph(
                     pocketNames = transactionsUiState.pocketNamesMap,
                     isLoadingTransactions = transactionsUiState.isLoading,
                     onBackClick = { navController.popBackStack() },
-                    onToggleHideBalance = pocketsViewModel::toggleHideBalance,
+                    onToggleHideBalance = toggleSharedHideBalance,
                     onEditPocketClick = { id ->
                         pocketsViewModel.clearFormState()
                         navController.navigate(Routes.pocketEdit(id))
@@ -646,9 +660,10 @@ fun AppNavGraph(
                 TransactionsScreen(
                     state = trxTabState,
                     featuredCard = liveFeaturedCard,
+                    isCardsLoading = cardsUiState.isLoading,
                     fallbackPrimaryPocket = homeUiState.primaryPocket,
                     hideBalance = cardsUiState.hideBalance,
-                    onToggleHideBalance = cardsViewModel::toggleHideBalance,
+                    onToggleHideBalance = toggleSharedHideBalance,
                     onAddExpenseClick = {
                         transactionsViewModel.resetFormState()
                         navController.navigate(Routes.addTransaction(TransactionEntry.TYPE_EXPENSE))
@@ -794,7 +809,7 @@ fun AppNavGraph(
             composable(Routes.CARDS) {
                 CardsScreen(
                     uiState = cardsUiState,
-                    onToggleHideBalance = cardsViewModel::toggleHideBalance,
+                    onToggleHideBalance = toggleSharedHideBalance,
                     onAddCardClick = {
                         cardsViewModel.resetFormState()
                         navController.navigate(Routes.CARDS_ADD)

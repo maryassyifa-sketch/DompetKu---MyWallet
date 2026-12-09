@@ -143,4 +143,8 @@ class HomeViewModel @Inject constructor(
     fun toggleHideBalance() {
         _uiState.update { it.copy(hideBalance = !it.hideBalance) }
     }
+
+    fun setHideBalance(hidden: Boolean) {
+        _uiState.update { it.copy(hideBalance = hidden) }
+    }
 }

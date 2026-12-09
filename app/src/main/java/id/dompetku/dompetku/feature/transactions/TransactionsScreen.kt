@@ -104,6 +104,7 @@ fun TransactionsScreen(
     modifier: Modifier = Modifier,
     state: TabScreenState = TabScreenState.Content,
     featuredCard: FeaturedCardSummary? = null,
+    isCardsLoading: Boolean = false,
     fallbackPrimaryPocket: Pocket? = null,
     hideBalance: Boolean = false,
     onToggleHideBalance: () -> Unit = {},
@@ -356,8 +357,10 @@ fun TransactionsScreen(
                                 Spacer(modifier = Modifier.height(14.dp))
                                 TransactionsCardSummaryBlock(
                                     featuredCard = featuredCard,
+                                    isCardsLoading = isCardsLoading,
                                     fallbackPrimaryPocket = fallbackPrimaryPocket,
                                     hideBalance = hideBalance,
+                                    isCompactWidth = isCompactWidth,
                                     onToggleHideBalance = onToggleHideBalance,
                                     onCardClick = onSeeAllCardsClick,
                                     onCreateCardClick = onAddCardClick,
@@ -435,8 +438,10 @@ fun TransactionsScreen(
 @Composable
 private fun TransactionsCardSummaryBlock(
     featuredCard: FeaturedCardSummary?,
+    isCardsLoading: Boolean,
     fallbackPrimaryPocket: Pocket?,
     hideBalance: Boolean,
+    isCompactWidth: Boolean,
     onToggleHideBalance: () -> Unit,
     onCardClick: () -> Unit,
     onCreateCardClick: () -> Unit,
@@ -453,7 +458,39 @@ private fun TransactionsCardSummaryBlock(
             .subtleDotPattern(columns = 5, rows = 3, alignEnd = true)
             .padding(DompetkuDimens.SpaceMd),
     ) {
-        if (featuredCard != null) {
+        if (isCardsLoading && featuredCard == null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 70.dp, height = 88.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(DompetkuColors.ShimmerBase),
+                )
+                Spacer(modifier = Modifier.width(DompetkuDimens.SpaceMd))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.7f)
+                            .height(18.dp)
+                            .clip(DompetkuRadii.CardSmall)
+                            .background(DompetkuColors.ShimmerBase),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.45f)
+                            .height(14.dp)
+                            .clip(DompetkuRadii.CardSmall)
+                            .background(DompetkuColors.ShimmerBase),
+                    )
+                }
+            }
+        } else if (featuredCard != null) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -574,12 +611,14 @@ private fun TransactionsCardSummaryBlock(
             ) {
                 PocketAvatar(
                     pocket = activePocket,
-                    size = 28.dp,
+                    size = if (isCompactWidth) 24.dp else 28.dp,
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(if (isCompactWidth) 8.dp else 10.dp))
                 Text(
                     text = activePocket.name,
-                    style = DompetkuTextStyles.InputBody,
+                    style = DompetkuTextStyles.InputBody.copy(
+                        fontSize = if (isCompactWidth) 13.sp else 14.5.sp,
+                    ),
                     color = DompetkuColors.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -589,11 +628,13 @@ private fun TransactionsCardSummaryBlock(
                 HideBalanceText(
                     amount = activePocket.balance,
                     hidden = hideBalance,
-                    style = DompetkuTextStyles.PocketBalance.copy(fontSize = 14.sp),
+                    style = DompetkuTextStyles.PocketBalance.copy(
+                        fontSize = if (isCompactWidth) 13.sp else 14.sp,
+                    ),
                     color = DompetkuColors.TextHeading,
                     showEyeToggle = true,
                     onToggleHidden = onToggleHideBalance,
-                    eyeIconSize = 22.dp,
+                    eyeIconSize = if (isCompactWidth) 19.dp else 22.dp,
                 )
             }
         }
@@ -705,6 +746,7 @@ private fun KursEntryTileCard(
 
         Column(modifier = Modifier.weight(1f)) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -714,6 +756,7 @@ private fun KursEntryTileCard(
                     color = DompetkuColors.TextHeading,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 ComingSoonMicroBadge()
             }

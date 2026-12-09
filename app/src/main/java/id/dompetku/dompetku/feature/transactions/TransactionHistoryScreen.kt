@@ -505,12 +505,17 @@ fun TransactionDetailBottomSheet(
             }
     }
     val badgeInitials = receiptHeading
-        .split(" ")
-        .filter { it.isNotBlank() }
-        .take(2)
-        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
-        .joinToString("")
-        .ifEmpty { "DK" }
+        .trim()
+        .split(Regex("\\s+"))
+        .map { token -> token.filter { it.isLetterOrDigit() } }
+        .filter { it.isNotEmpty() }
+        .let { words ->
+            when {
+                words.isEmpty() -> "DK"
+                words.size == 1 -> words[0].take(2).uppercase()
+                else -> "${words[0].first()}${words[1].first()}".uppercase()
+            }
+        }
     val shortTxId = transaction.id
         .uppercase()
         .takeIf { it.isNotBlank() }

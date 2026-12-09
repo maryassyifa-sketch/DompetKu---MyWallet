@@ -1,6 +1,12 @@
 package id.dompetku.dompetku.core.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,14 +30,23 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +59,7 @@ import id.dompetku.dompetku.core.theme.DompetkuDimens
 import id.dompetku.dompetku.core.theme.DompetkuRadii
 import id.dompetku.dompetku.core.theme.DompetkuTextStyles
 import id.dompetku.dompetku.core.theme.DompetkuTheme
+import id.dompetku.dompetku.core.theme.LocalReduceMotion
 import id.dompetku.dompetku.core.theme.pressScaleClickable
 import id.dompetku.dompetku.core.theme.softCardShadow
 import id.dompetku.dompetku.core.theme.subtleDotPattern
@@ -82,7 +98,7 @@ fun FeatureTile(
                 onClick = onClick,
             )
             .padding(
-                horizontal = if (isCompactWidth) 7.dp else 10.dp,
+                horizontal = if (isCompactWidth) 6.dp else 8.dp,
                 vertical = if (isCompactWidth) 8.dp else 10.dp,
             ),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -243,18 +259,16 @@ fun ComingSoonMicroBadge(
     modifier: Modifier = Modifier,
     isCompact: Boolean = false,
 ) {
-    val fontScale = LocalDensity.current.fontScale
-    val textSize = when {
-        isCompact && fontScale > 1.15f -> 7.2.sp
-        isCompact -> 7.8.sp
-        else -> 8.5.sp
-    }
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    // Jaga agar teks "Segera hadir" tetap terbaca utuh tanpa elipsis di 320-420 dp dan fontScale <= 1.3x
+    val baseSp = if (isCompact) 7.1f else 8.0f
+    val textSize = (baseSp / fontScale.coerceAtMost(1.24f)).sp
     Box(
         modifier = modifier
             .clip(DompetkuRadii.Pill)
             .background(DompetkuColors.BadgeComingSoonBg)
             .padding(
-                horizontal = if (isCompact) 4.dp else 6.dp,
+                horizontal = if (isCompact) 3.5.dp else 5.dp,
                 vertical = 2.dp,
             ),
         contentAlignment = Alignment.Center,
@@ -264,6 +278,7 @@ fun ComingSoonMicroBadge(
             style = DompetkuTextStyles.BadgeMicro.copy(
                 fontSize = textSize,
                 lineHeight = (textSize.value + 2f).sp,
+                letterSpacing = (-0.25).sp,
             ),
             color = DompetkuColors.BadgeComingSoonText,
             maxLines = 1,
@@ -289,6 +304,8 @@ fun MoreFeaturesBottomSheet(
     onComingSoonItemClick: (title: String, description: String, iconRes: Int) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var isGridView by remember { mutableStateOf(true) }
+    val reduceMotion = LocalReduceMotion.current
 
     val kursTitle = stringResource(R.string.trx_coming_soon_kurs_title)
     val kursDesc = stringResource(R.string.trx_coming_soon_kurs_desc)
@@ -306,6 +323,171 @@ fun MoreFeaturesBottomSheet(
     val zakatLabel = stringResource(R.string.more_features_zakat)
     val sedekahLabel = stringResource(R.string.more_features_sedekah)
 
+    val activeItems = listOf(
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_transfer,
+            label = stringResource(R.string.trx_tile_transfer),
+            comingSoon = false,
+            onClick = {
+                onDismiss()
+                onTransferClick()
+            },
+        ),
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_income,
+            label = stringResource(R.string.trx_tile_income),
+            comingSoon = false,
+            onClick = {
+                onDismiss()
+                onAddIncomeClick()
+            },
+        ),
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_expense,
+            label = stringResource(R.string.trx_tile_expense),
+            comingSoon = false,
+            onClick = {
+                onDismiss()
+                onAddExpenseClick()
+            },
+        ),
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_receipt_doc,
+            label = stringResource(R.string.trx_btn_history),
+            comingSoon = false,
+            onClick = {
+                onDismiss()
+                onHistoryClick()
+            },
+        ),
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_pocket_pay,
+            label = stringResource(R.string.pockets_menu_link),
+            comingSoon = false,
+            onClick = {
+                onDismiss()
+                onLinkProviderClick()
+            },
+        ),
+    )
+
+    val fxItems = listOf(
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_kurs,
+            label = stringResource(R.string.home_shortcut_kurs),
+            comingSoon = true,
+            onClick = {
+                onDismiss()
+                onComingSoonItemClick(kursTitle, kursDesc, R.drawable.ic_feature_kurs)
+            },
+        ),
+    )
+
+    val mobileItems = listOf(
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_pulsa,
+            label = pulsaLabel,
+            comingSoon = true,
+            onClick = {
+                onDismiss()
+                onComingSoonItemClick(pulsaLabel, pulsaDesc, R.drawable.ic_feature_pulsa)
+            },
+        ),
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_pulsa,
+            label = dataLabel,
+            comingSoon = true,
+            onClick = {
+                onDismiss()
+                onComingSoonItemClick(dataLabel, pulsaDesc, R.drawable.ic_feature_pulsa)
+            },
+        ),
+    )
+
+    val billItems = listOf(
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_pln,
+            label = plnLabel,
+            comingSoon = true,
+            onClick = {
+                onDismiss()
+                onComingSoonItemClick(plnLabel, plnDesc, R.drawable.ic_feature_pln)
+            },
+        ),
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_internet,
+            label = internetLabel,
+            comingSoon = true,
+            onClick = {
+                onDismiss()
+                onComingSoonItemClick(internetLabel, internetDesc, R.drawable.ic_feature_internet)
+            },
+        ),
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_credit_card,
+            label = ccLabel,
+            comingSoon = true,
+            onClick = {
+                onDismiss()
+                onComingSoonItemClick(
+                    ccLabel,
+                    String.format(genericTemplate, ccLabel),
+                    R.drawable.ic_feature_credit_card,
+                )
+            },
+        ),
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_water,
+            label = pdamLabel,
+            comingSoon = true,
+            onClick = {
+                onDismiss()
+                onComingSoonItemClick(
+                    pdamLabel,
+                    String.format(genericTemplate, pdamLabel),
+                    R.drawable.ic_feature_water,
+                )
+            },
+        ),
+    )
+
+    val charityItems = listOf(
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_donate,
+            label = zakatLabel,
+            comingSoon = true,
+            onClick = {
+                onDismiss()
+                onComingSoonItemClick(
+                    zakatLabel,
+                    String.format(genericTemplate, zakatLabel),
+                    R.drawable.ic_feature_donate,
+                )
+            },
+        ),
+        MoreFeatureItem(
+            iconRes = R.drawable.ic_feature_donate,
+            label = sedekahLabel,
+            comingSoon = true,
+            onClick = {
+                onDismiss()
+                onComingSoonItemClick(
+                    sedekahLabel,
+                    String.format(genericTemplate, sedekahLabel),
+                    R.drawable.ic_feature_donate,
+                )
+            },
+        ),
+    )
+
+    val sections = listOf(
+        stringResource(R.string.more_features_group_active) to activeItems,
+        stringResource(R.string.more_features_group_fx) to fxItems,
+        stringResource(R.string.more_features_group_mobile) to mobileItems,
+        stringResource(R.string.more_features_group_bills) to billItems,
+        stringResource(R.string.more_features_group_charity) to charityItems,
+    )
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -320,7 +502,7 @@ fun MoreFeaturesBottomSheet(
                 .navigationBarsPadding()
                 .padding(horizontal = DompetkuDimens.SpaceLg, vertical = DompetkuDimens.SpaceXs),
         ) {
-            // Header
+            // Header: "Fitur Lainnya" + tombol ganti tampilan Kisi/Daftar (meniru referensi) + tutup
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -330,221 +512,176 @@ fun MoreFeaturesBottomSheet(
                     text = stringResource(R.string.more_features_title),
                     style = DompetkuTextStyles.PinTitle,
                     color = DompetkuColors.TextHeading,
+                    modifier = Modifier.weight(1f),
                 )
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(DompetkuColors.SurfaceInput)
-                        .pressScaleClickable(pressedScale = 0.9f, onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_close),
-                        contentDescription = stringResource(R.string.action_cancel),
-                        modifier = Modifier.size(16.dp),
+                    MoreFeaturesViewModeToggle(
+                        isGridView = isGridView,
+                        onSelectGrid = { isGridView = true },
+                        onSelectList = { isGridView = false },
                     )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(DompetkuColors.SurfaceInput)
+                            .pressScaleClickable(pressedScale = 0.9f, onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_close),
+                            contentDescription = stringResource(R.string.action_cancel),
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
 
-            // Grup 1: Aktif di Dompetku
-            MoreFeatureSectionTitle(stringResource(R.string.more_features_group_active))
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
-            MoreFeatureGridRow(
-                items = listOf(
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_transfer,
-                        label = stringResource(R.string.trx_tile_transfer),
-                        comingSoon = false,
-                        onClick = {
-                            onDismiss()
-                            onTransferClick()
-                        },
-                    ),
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_income,
-                        label = stringResource(R.string.trx_tile_income),
-                        comingSoon = false,
-                        onClick = {
-                            onDismiss()
-                            onAddIncomeClick()
-                        },
-                    ),
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_expense,
-                        label = stringResource(R.string.trx_tile_expense),
-                        comingSoon = false,
-                        onClick = {
-                            onDismiss()
-                            onAddExpenseClick()
-                        },
-                    ),
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_receipt_doc,
-                        label = stringResource(R.string.trx_btn_history),
-                        comingSoon = false,
-                        onClick = {
-                            onDismiss()
-                            onHistoryClick()
-                        },
-                    ),
-                ),
-            )
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceXs))
-            MoreFeatureGridRow(
-                items = listOf(
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_pocket_pay,
-                        label = stringResource(R.string.pockets_menu_link),
-                        comingSoon = false,
-                        onClick = {
-                            onDismiss()
-                            onLinkProviderClick()
-                        },
-                    ),
-                ),
-            )
+            AnimatedContent(
+                targetState = isGridView,
+                transitionSpec = {
+                    if (reduceMotion) {
+                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                    } else {
+                        fadeIn(tween(200)) togetherWith fadeOut(tween(140))
+                    }
+                },
+                label = "more_features_layout_mode",
+            ) { gridMode ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    sections.forEachIndexed { idx, (sectionTitle, items) ->
+                        MoreFeatureSectionTitle(sectionTitle)
+                        Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
+                        if (gridMode) {
+                            items.chunked(4).forEachIndexed { rowIdx, rowItems ->
+                                MoreFeatureGridRow(items = rowItems)
+                                if (rowIdx < items.chunked(4).lastIndex) {
+                                    Spacer(modifier = Modifier.height(DompetkuDimens.SpaceXs))
+                                }
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items.forEach { item ->
+                                    MoreFeatureListRow(item = item)
+                                }
+                            }
+                        }
+                        if (idx < sections.lastIndex) {
+                            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
+        }
+    }
+}
 
-            // Grup 2: Kurs & Valas (Titik masuk M10)
-            MoreFeatureSectionTitle(stringResource(R.string.more_features_group_fx))
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
-            MoreFeatureGridRow(
-                items = listOf(
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_kurs,
-                        label = stringResource(R.string.home_shortcut_kurs),
-                        comingSoon = true,
-                        onClick = {
-                            onDismiss()
-                            onComingSoonItemClick(kursTitle, kursDesc, R.drawable.ic_feature_kurs)
-                        },
-                    ),
-                ),
+@Composable
+private fun MoreFeaturesViewModeToggle(
+    isGridView: Boolean,
+    onSelectGrid: () -> Unit,
+    onSelectList: () -> Unit,
+) {
+    val gridCd = stringResource(R.string.cd_more_features_view_grid)
+    val listCd = stringResource(R.string.cd_more_features_view_list)
+    Row(
+        modifier = Modifier
+            .clip(DompetkuRadii.Pill)
+            .background(DompetkuColors.SurfaceInput)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 32.dp, height = 28.dp)
+                .clip(DompetkuRadii.Pill)
+                .background(if (isGridView) DompetkuColors.Surface else Color.Transparent)
+                .semantics { contentDescription = gridCd }
+                .pressScaleClickable(pressedScale = 0.9f, role = Role.Button, onClick = onSelectGrid),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.size(14.dp)) {
+                val color = if (isGridView) DompetkuColors.TextHeading else DompetkuColors.TextSecondary
+                val sq = size.width * 0.42f
+                val gap = size.width * 0.16f
+                val r = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                drawRoundRect(color, Offset(0f, 0f), Size(sq, sq), r)
+                drawRoundRect(color, Offset(sq + gap, 0f), Size(sq, sq), r)
+                drawRoundRect(color, Offset(0f, sq + gap), Size(sq, sq), r)
+                drawRoundRect(color, Offset(sq + gap, sq + gap), Size(sq, sq), r)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(width = 32.dp, height = 28.dp)
+                .clip(DompetkuRadii.Pill)
+                .background(if (!isGridView) DompetkuColors.Surface else Color.Transparent)
+                .semantics { contentDescription = listCd }
+                .pressScaleClickable(pressedScale = 0.9f, role = Role.Button, onClick = onSelectList),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.size(14.dp)) {
+                val color = if (!isGridView) DompetkuColors.TextHeading else DompetkuColors.TextSecondary
+                val barH = size.height * 0.18f
+                val r = CornerRadius(barH / 2f, barH / 2f)
+                for (i in 0 until 3) {
+                    val y = size.height * (0.12f + i * 0.34f)
+                    drawRoundRect(color, Offset(0f, y), Size(size.width * 0.22f, barH), r)
+                    drawRoundRect(color, Offset(size.width * 0.34f, y), Size(size.width * 0.66f, barH), r)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreFeatureListRow(item: MoreFeatureItem) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(DompetkuRadii.CardSmall)
+            .background(DompetkuColors.Background)
+            .pressScaleClickable(
+                pressedScale = 0.97f,
+                role = Role.Button,
+                hapticFeedback = true,
+                onClick = item.onClick,
             )
-
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
-
-            // Grup 3: Seluler
-            MoreFeatureSectionTitle(stringResource(R.string.more_features_group_mobile))
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
-            MoreFeatureGridRow(
-                items = listOf(
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_pulsa,
-                        label = pulsaLabel,
-                        comingSoon = true,
-                        onClick = {
-                            onDismiss()
-                            onComingSoonItemClick(pulsaLabel, pulsaDesc, R.drawable.ic_feature_pulsa)
-                        },
-                    ),
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_pulsa,
-                        label = dataLabel,
-                        comingSoon = true,
-                        onClick = {
-                            onDismiss()
-                            onComingSoonItemClick(dataLabel, pulsaDesc, R.drawable.ic_feature_pulsa)
-                        },
-                    ),
-                ),
+            .padding(horizontal = DompetkuDimens.SpaceSm, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(id = item.iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(28.dp),
+        )
+        Spacer(modifier = Modifier.width(DompetkuDimens.SpaceSm))
+        Text(
+            text = item.label,
+            style = DompetkuTextStyles.InputBody,
+            color = DompetkuColors.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (item.comingSoon) {
+            Spacer(modifier = Modifier.width(8.dp))
+            ComingSoonMicroBadge(isCompact = true)
+        } else {
+            Spacer(modifier = Modifier.width(8.dp))
+            Image(
+                painter = painterResource(id = R.drawable.ic_chevron_right),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
             )
-
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
-
-            // Grup 4: Tagihan
-            MoreFeatureSectionTitle(stringResource(R.string.more_features_group_bills))
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
-            MoreFeatureGridRow(
-                items = listOf(
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_pln,
-                        label = plnLabel,
-                        comingSoon = true,
-                        onClick = {
-                            onDismiss()
-                            onComingSoonItemClick(plnLabel, plnDesc, R.drawable.ic_feature_pln)
-                        },
-                    ),
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_internet,
-                        label = internetLabel,
-                        comingSoon = true,
-                        onClick = {
-                            onDismiss()
-                            onComingSoonItemClick(internetLabel, internetDesc, R.drawable.ic_feature_internet)
-                        },
-                    ),
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_credit_card,
-                        label = ccLabel,
-                        comingSoon = true,
-                        onClick = {
-                            onDismiss()
-                            onComingSoonItemClick(
-                                ccLabel,
-                                String.format(genericTemplate, ccLabel),
-                                R.drawable.ic_feature_credit_card,
-                            )
-                        },
-                    ),
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_water,
-                        label = pdamLabel,
-                        comingSoon = true,
-                        onClick = {
-                            onDismiss()
-                            onComingSoonItemClick(
-                                pdamLabel,
-                                String.format(genericTemplate, pdamLabel),
-                                R.drawable.ic_feature_water,
-                            )
-                        },
-                    ),
-                ),
-            )
-
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
-
-            // Grup 5: Dompetku Berbagi
-            MoreFeatureSectionTitle(stringResource(R.string.more_features_group_charity))
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
-            MoreFeatureGridRow(
-                items = listOf(
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_donate,
-                        label = zakatLabel,
-                        comingSoon = true,
-                        onClick = {
-                            onDismiss()
-                            onComingSoonItemClick(
-                                zakatLabel,
-                                String.format(genericTemplate, zakatLabel),
-                                R.drawable.ic_feature_donate,
-                            )
-                        },
-                    ),
-                    MoreFeatureItem(
-                        iconRes = R.drawable.ic_feature_donate,
-                        label = sedekahLabel,
-                        comingSoon = true,
-                        onClick = {
-                            onDismiss()
-                            onComingSoonItemClick(
-                                sedekahLabel,
-                                String.format(genericTemplate, sedekahLabel),
-                                R.drawable.ic_feature_donate,
-                            )
-                        },
-                    ),
-                ),
-            )
-
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
         }
     }
 }

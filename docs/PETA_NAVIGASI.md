@@ -79,7 +79,7 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 | Layar Asal | Elemen | Tujuan (Route / Aksi) | Animasi Transisi | Status |
 |---|---|---|---|---|
 | `HomeScreen` | Avatar inisial / foto pengguna (kanan atas) | Pindah ke tab `profile` | Press scale + Tab Crossfade | Selesai (M6) |
-| `HomeScreen` | Ikon Mata pada `BalanceHeroCard` | Toggle tampil/sembunyi saldo total | Crossfade & skala ikon mata + slide vertikal teks saldo | Selesai (M6) |
+| `HomeScreen` | Ikon Mata pada `BalanceHeroCard` | Toggle tampil/sembunyi saldo (tersinkron lintas tab Beranda, Dompet, Transaksi, & Kartu) | Crossfade & skala ikon mata + slide vertikal teks saldo | Selesai (M6) |
 | `HomeScreen` | Chip `Dompet Utama ›` pada `BalanceHeroCard` | `pockets/{primaryId}` (atau tab `pockets`) | Press scale + Slide Horizontal (Push) | Selesai (M6) |
 | `HomeScreen` | Baris `Lihat Semua Dompet ›` pada `BalanceHeroCard` | Pindah ke tab `pockets` | Press scale + Tab Crossfade | Selesai (M6) |
 | `HomeScreen` | Aksi cepat `Transfer` | `transactions/transfer` | Press scale + Modal Vertikal | Selesai (M6) |
@@ -100,7 +100,7 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 | `TransactionsScreen` | Tile `Catat Pengeluaran` | `transactions/add/expense` | Press scale + Modal Vertikal | Selesai (M6) |
 | `TransactionsScreen` | Tile `Laporan` | Sementara bertanda `"Segera hadir"` hingga M8 (`reports`), membuka Bottom Sheet info Laporan PDF + pintasan `transactions/history` | Press scale + Bottom Sheet naik pegas | Selesai sementara (M6 → penuh M8) |
 | `TransactionsScreen` | Tile `Topup Pulsa & Data` / `PLN` / `Internet & TV` | Bottom Sheet `"Segera hadir"` konsisten | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
-| `TransactionsScreen` | Tile `Fitur Lainnya` | Bottom Sheet `Fitur Lainnya` berkategori (aksi aktif MVP + `Kurs` & layanan `"Segera hadir"`) | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
+| `TransactionsScreen` | Tile `Fitur Lainnya` | Bottom Sheet `Fitur Lainnya` berkategori dengan tombol ganti tampilan Kisi/Daftar (aksi aktif MVP + `Kurs` & layanan `"Segera hadir"`) | Press scale + Bottom Sheet naik pegas + crossfade kisi/daftar | Selesai (M6) |
 | `TransactionsScreen` | Pil `Tagih Uang` & `Scan QRIS` | Bottom Sheet `"Segera hadir"` konsisten | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
 | `TransactionsScreen` | `Kartu Dompetku → Lihat Semua` & kartu mini | Tab `cards` (atau `cards/add` saat belum ada kartu) | Press scale + Tab Crossfade / Modal Vertikal | Selesai (M6–M7) |
 | `TransactionsScreen` | Pil dompet & ikon mata di bawah `Kartu Dompetku` | `pockets/{id}` / toggle sembunyi saldo dengan crossfade mata | Press scale + Crossfade mata | Selesai (M6–M7) |
@@ -132,7 +132,7 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 | `CardsScreen` | Tombol `?` (kanan atas) | Bottom Sheet Bantuan Kartu Virtual (FAQ) | Press scale + Bottom Sheet naik pegas | Selesai (M7) |
 | `CardsScreen` | Tombol `+` / CTA `Buat Kartu Pertama` (kosong) | `cards/add` (`AddCardScreen`) | Press scale + Modal Vertikal (naik dari bawah) | Selesai (M7) |
 | `CardsScreen` | Kartu `VirtualCard` (geser) | Miring ringan 3D mengikuti geser + pantulan kilau, kembali dengan pegas (`HorizontalPager` jika > 1 kartu) | 3D rotationX/Y + spring return + perspektif pager | Selesai (M7) |
-| `CardsScreen` | Kartu `VirtualCard` (ketuk) | Sapuan kilau diagonal + Bottom Sheet Detail Kartu (`Buka Dompet Terkait` / `Hapus Kartu` dengan konfirmasi) | Sheen sweep + Bottom Sheet naik pegas | Selesai (M7) |
+| `CardsScreen` | Kartu `VirtualCard` (ketuk) | Sapuan kilau diagonal + Bottom Sheet Detail Kartu (`Buka Dompet Terkait` / `Hapus Kartu` dengan konfirmasi & snackbar umpan balik) | Sheen sweep + Bottom Sheet naik pegas | Selesai (M7) |
 | `CardsScreen` | Baris dompet terhubung di bawah kartu | `pockets/{pocketId}` (`PocketDetailScreen`) | Press scale + Slide Horizontal (Push) | Selesai (M7) |
 | `CardsScreen` | Ikon mata di baris saldo kartu | Toggle sembunyi/tampil saldo kartu | Crossfade & skala ikon mata + slide vertikal saldo | Selesai (M7) |
 | `CardsScreen` | Tombol `Coba Lagi` (error) | `cardsViewModel.startObserving()` | Press scale | Selesai (M7) |

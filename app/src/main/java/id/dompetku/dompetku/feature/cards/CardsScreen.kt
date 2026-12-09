@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -50,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,10 +71,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dompetku.dompetku.R
@@ -98,8 +106,15 @@ import id.dompetku.dompetku.core.util.RupiahFormat
 import id.dompetku.dompetku.data.model.CardItem
 import id.dompetku.dompetku.data.model.Pocket
 import id.dompetku.dompetku.data.repository.CardRules
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+
+enum class CardTiltMode {
+    FREE_3D,
+    VERTICAL_ONLY,
+    HORIZONTAL_ONLY,
+}
 
 /**
  * Layar Tab 4: Kartu sesuai referensi Kartu.jpeg & ARSITEKTUR.md bagian 5 (M7):
@@ -125,9 +140,14 @@ fun CardsScreen(
     var showHelpSheet by remember { mutableStateOf(false) }
     var detailCard by remember { mutableStateOf<CardItem?>(null) }
     var cardToDelete by remember { mutableStateOf<CardItem?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val deletedMsg = stringResource(R.string.cards_deleted_snackbar)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isCompactWidth = maxWidth < 348.dp
+        val screenWidth = maxWidth
+        val isCompactWidth = screenWidth < 348.dp
+        val cardWidth = (screenWidth * 0.58f).coerceIn(184.dp, 224.dp)
 
         Column(
             modifier = Modifier
@@ -149,6 +169,23 @@ fun CardsScreen(
                         .padding(horizontal = DompetkuDimens.ScreenPaddingH, vertical = 4.dp),
                 ) {
                     ErrorBanner(message = stringResource(errRes))
+                }
+            }
+
+            if (uiState.loadErrorRes != null && uiState.cards.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = DompetkuDimens.ScreenPaddingH, vertical = 4.dp),
+                ) {
+                    ErrorBanner(
+                        message = stringResource(uiState.loadErrorRes),
+                        modifier = Modifier.pressScaleClickable(
+                            pressedScale = 0.98f,
+                            role = Role.Button,
+                            onClick = onRetry,
+                        ),
+                    )
                 }
             }
 
@@ -198,12 +235,18 @@ fun CardsScreen(
                     val pagerState = rememberPagerState(pageCount = { uiState.cards.size })
                     val hasMultipleCards = uiState.cards.size > 1
                     val reduceMotion = LocalReduceMotion.current
+                    val pagerHorizontalPadding = if (hasMultipleCards) {
+                        ((screenWidth - cardWidth) / 2f - 14.dp).coerceAtLeast(20.dp)
+                    } else {
+                        0.dp
+                    }
 
                     HorizontalPager(
                         state = pagerState,
+                        key = { page -> uiState.cards[page].id },
                         modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = if (hasMultipleCards) 36.dp else 0.dp),
-                        pageSpacing = if (hasMultipleCards) 16.dp else 0.dp,
+                        contentPadding = PaddingValues(horizontal = pagerHorizontalPadding),
+                        pageSpacing = if (hasMultipleCards) 12.dp else 0.dp,
                     ) { page ->
                         val card = uiState.cards[page]
                         val linkedPocket = uiState.pocketFor(card)
@@ -214,11 +257,14 @@ fun CardsScreen(
                         CardShowcasePage(
                             card = card,
                             linkedPocket = linkedPocket,
+                            cardWidth = cardWidth,
+                            isCompactWidth = isCompactWidth,
+                            isCarouselPage = hasMultipleCards,
                             hideBalance = uiState.hideBalance,
-                            enableFreeHorizontalTilt = !hasMultipleCards,
-                            pagerRotationY = if (reduceMotion || !hasMultipleCards) 0f else pageOffset * -9f,
-                            pagerScale = if (reduceMotion || !hasMultipleCards) 1f else 1f - (absOffset * 0.065f),
-                            pagerAlpha = if (reduceMotion || !hasMultipleCards) 1f else 1f - (absOffset * 0.22f),
+                            tiltMode = if (hasMultipleCards) CardTiltMode.VERTICAL_ONLY else CardTiltMode.FREE_3D,
+                            pagerRotationY = if (reduceMotion || !hasMultipleCards) 0f else pageOffset * -10f,
+                            pagerScale = if (reduceMotion || !hasMultipleCards) 1f else 1f - (absOffset * 0.07f),
+                            pagerAlpha = if (reduceMotion || !hasMultipleCards) 1f else 1f - (absOffset * 0.24f),
                             onToggleHideBalance = onToggleHideBalance,
                             onCardClick = {
                                 onClearActionError()
@@ -277,6 +323,13 @@ fun CardsScreen(
 
             Spacer(modifier = Modifier.height(DompetkuDimens.SectionGap))
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = DompetkuDimens.ScreenPaddingH, vertical = DompetkuDimens.SpaceXs),
+        )
     }
 
     // Bottom Sheet "Panduan"
@@ -342,7 +395,14 @@ fun CardsScreen(
                     onClick = {
                         val id = card.id
                         cardToDelete = null
-                        onDeleteCard(id) {}
+                        onDeleteCard(id) {
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar(
+                                    message = deletedMsg,
+                                    duration = SnackbarDuration.Short,
+                                )
+                            }
+                        }
                     },
                 ) {
                     Text(
@@ -431,10 +491,13 @@ private fun CardsHeaderBar(
             }
 
             // Tombol "?" bantuan
+            val helpCd = stringResource(R.string.cd_cards_help)
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             Box(
                 modifier = Modifier
                     .size(if (isCompactWidth) 36.dp else 40.dp)
                     .clip(CircleShape)
+                    .semantics { contentDescription = helpCd }
                     .pressScaleClickable(
                         pressedScale = 0.9f,
                         role = Role.Button,
@@ -445,14 +508,17 @@ private fun CardsHeaderBar(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(if (isCompactWidth) 24.dp else 26.dp)
+                        .size(26.dp)
                         .clip(CircleShape)
                         .background(DompetkuColors.Primary),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = "?",
-                        style = DompetkuTextStyles.ActionLink.copy(fontSize = 14.sp),
+                        style = DompetkuTextStyles.ActionLink.copy(
+                            fontSize = (14f / fontScale.coerceAtMost(1.25f)).sp,
+                            lineHeight = (15f / fontScale.coerceAtMost(1.25f)).sp,
+                        ),
                         color = DompetkuColors.OnPrimaryDark,
                     )
                 }
@@ -485,8 +551,11 @@ private fun CardsHeaderBar(
 private fun CardShowcasePage(
     card: CardItem,
     linkedPocket: Pocket?,
+    cardWidth: Dp,
+    isCompactWidth: Boolean,
+    isCarouselPage: Boolean,
     hideBalance: Boolean,
-    enableFreeHorizontalTilt: Boolean,
+    tiltMode: CardTiltMode,
     pagerRotationY: Float,
     pagerScale: Float,
     pagerAlpha: Float,
@@ -495,6 +564,12 @@ private fun CardShowcasePage(
     onPocketClick: () -> Unit,
 ) {
     val density = LocalDensity.current.density
+    val archivedSuffix = stringResource(R.string.cards_pocket_archived_suffix)
+    val pocketDisplayName = when {
+        linkedPocket == null -> stringResource(R.string.cards_unlinked_pocket)
+        linkedPocket.archived -> "${linkedPocket.name}$archivedSuffix"
+        else -> linkedPocket.name
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -507,8 +582,14 @@ private fun CardShowcasePage(
                 cameraDistance = 14f * density
             },
     ) {
-        val cardWidth = (maxWidth * 0.58f).coerceIn(184.dp, 232.dp)
-        val alignedStart = ((maxWidth - cardWidth) / 2f).coerceAtLeast(DompetkuDimens.ScreenPaddingH)
+        val alignedStart = ((maxWidth - cardWidth) / 2f).coerceAtLeast(
+            if (isCarouselPage) 6.dp else DompetkuDimens.ScreenPaddingH,
+        )
+        val bottomRowStart = if (isCompactWidth && !isCarouselPage) {
+            (alignedStart - 16.dp).coerceAtLeast(DompetkuDimens.ScreenPaddingH)
+        } else {
+            alignedStart
+        }
 
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -518,7 +599,10 @@ private fun CardShowcasePage(
                 index = 0,
                 stepDelayMs = 40,
                 initialOffsetYDp = 10.dp,
-                modifier = Modifier.padding(start = alignedStart + 2.dp, end = DompetkuDimens.ScreenPaddingH),
+                modifier = Modifier.padding(
+                    start = alignedStart + 2.dp,
+                    end = if (isCarouselPage) 6.dp else DompetkuDimens.ScreenPaddingH,
+                ),
             ) {
                 Text(
                     text = card.holderName,
@@ -540,7 +624,7 @@ private fun CardShowcasePage(
                 last4 = card.last4,
                 animateEntrance = true,
                 interactiveTilt = true,
-                enableFreeHorizontalTilt = enableFreeHorizontalTilt,
+                tiltMode = tiltMode,
                 onClick = onCardClick,
                 modifier = Modifier
                     .padding(start = alignedStart)
@@ -554,7 +638,10 @@ private fun CardShowcasePage(
                 index = 1,
                 stepDelayMs = 60,
                 initialOffsetYDp = 10.dp,
-                modifier = Modifier.padding(start = alignedStart, end = DompetkuDimens.ScreenPaddingH),
+                modifier = Modifier.padding(
+                    start = bottomRowStart,
+                    end = if (isCarouselPage) 6.dp else DompetkuDimens.ScreenPaddingH,
+                ),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -578,12 +665,12 @@ private fun CardShowcasePage(
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(7.dp))
                         Text(
-                            text = linkedPocket?.name ?: stringResource(R.string.cards_unlinked_pocket),
+                            text = pocketDisplayName,
                             style = DompetkuTextStyles.InputBody.copy(
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
+                                fontSize = if (isCompactWidth) 13.sp else 14.sp,
                             ),
                             color = DompetkuColors.CardOwnerGray,
                             maxLines = 1,
@@ -591,12 +678,14 @@ private fun CardShowcasePage(
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
                     HideBalanceText(
                         amount = linkedPocket?.balance ?: 0L,
                         hidden = hideBalance,
-                        style = DompetkuTextStyles.PocketBalance.copy(fontSize = 14.5.sp),
+                        style = DompetkuTextStyles.PocketBalance.copy(
+                            fontSize = if (isCompactWidth) 13.5.sp else 14.5.sp,
+                        ),
                         color = DompetkuColors.TextHeading,
                         showEyeToggle = true,
                         onToggleHidden = onToggleHideBalance,
@@ -624,13 +713,14 @@ fun VirtualCard(
     last4: String? = null,
     animateEntrance: Boolean = false,
     interactiveTilt: Boolean = true,
-    enableFreeHorizontalTilt: Boolean = true,
+    tiltMode: CardTiltMode = CardTiltMode.FREE_3D,
     onClick: (() -> Unit)? = null,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
+    val latestOnClick by rememberUpdatedState(onClick)
 
     val normalizedTheme = CardRules.normalizeThemeOrDefault(theme)
     val colorAnimSpec = tween<Color>(durationMillis = if (reduceMotion) 0 else 280)
@@ -714,56 +804,102 @@ fun VirtualCard(
         }
     }
 
-    // Animasi miring ringan interaktif 3D + kembali dengan pegas
+    // Animasi miring ringan interaktif 3D + kembali dengan pegas (tanpa race condition antar frame)
     val tiltRotX = remember { Animatable(0f) }
     val tiltRotY = remember { Animatable(0f) }
     val tapScale = remember { Animatable(1f) }
     val sheenProgress = remember { Animatable(-0.6f) }
+    var springReturnJob by remember { mutableStateOf<Job?>(null) }
+
+    LaunchedEffect(interactiveTilt, tiltMode, reduceMotion) {
+        springReturnJob?.cancel()
+        tiltRotX.snapTo(0f)
+        tiltRotY.snapTo(0f)
+    }
+
+    fun snapTilt(nextX: Float, nextY: Float) {
+        springReturnJob?.cancel()
+        scope.launch {
+            tiltRotX.snapTo(nextX)
+            tiltRotY.snapTo(nextY)
+        }
+    }
 
     fun springTiltBack() {
-        val returnSpring = spring<Float>(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        )
-        scope.launch { tiltRotX.animateTo(0f, returnSpring) }
-        scope.launch { tiltRotY.animateTo(0f, returnSpring) }
+        springReturnJob?.cancel()
+        springReturnJob = scope.launch {
+            val returnSpring = spring<Float>(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            )
+            launch { tiltRotX.animateTo(0f, returnSpring) }
+            launch { tiltRotY.animateTo(0f, returnSpring) }
+        }
     }
 
     val gestureModifier = if (interactiveTilt && !reduceMotion) {
-        val tiltMod = if (enableFreeHorizontalTilt) {
-            Modifier.pointerInput(enableFreeHorizontalTilt) {
+        val tiltMod = when (tiltMode) {
+            CardTiltMode.FREE_3D -> Modifier.pointerInput(tiltMode, reduceMotion) {
+                var accX = 0f
+                var accY = 0f
                 detectDragGestures(
+                    onDragStart = {
+                        springReturnJob?.cancel()
+                        accX = tiltRotX.value
+                        accY = tiltRotY.value
+                    },
                     onDragEnd = { springTiltBack() },
                     onDragCancel = { springTiltBack() },
                     onDrag = { change, dragAmount ->
                         change.consume()
-                        val nextY = (tiltRotY.value + dragAmount.x * 0.11f).coerceIn(-14f, 14f)
-                        val nextX = (tiltRotX.value - dragAmount.y * 0.11f).coerceIn(-12f, 12f)
-                        scope.launch {
-                            tiltRotY.snapTo(nextY)
-                            tiltRotX.snapTo(nextX)
-                        }
+                        accY = (accY + dragAmount.x * 0.11f).coerceIn(-14f, 14f)
+                        accX = (accX - dragAmount.y * 0.11f).coerceIn(-12f, 12f)
+                        snapTilt(accX, accY)
                     },
                 )
             }
-        } else {
-            Modifier.pointerInput(enableFreeHorizontalTilt) {
+
+            CardTiltMode.VERTICAL_ONLY -> Modifier.pointerInput(tiltMode, reduceMotion) {
+                var accX = 0f
+                var accY = 0f
                 detectVerticalDragGestures(
+                    onDragStart = {
+                        springReturnJob?.cancel()
+                        accX = tiltRotX.value
+                        accY = tiltRotY.value
+                    },
                     onDragEnd = { springTiltBack() },
                     onDragCancel = { springTiltBack() },
                     onVerticalDrag = { change, dragAmount ->
                         change.consume()
-                        val nextX = (tiltRotX.value - dragAmount * 0.12f).coerceIn(-12f, 12f)
-                        val nextY = (tiltRotY.value + dragAmount * 0.04f).coerceIn(-6f, 6f)
-                        scope.launch {
-                            tiltRotX.snapTo(nextX)
-                            tiltRotY.snapTo(nextY)
-                        }
+                        accX = (accX - dragAmount * 0.12f).coerceIn(-12f, 12f)
+                        accY = (accY + dragAmount * 0.04f).coerceIn(-6f, 6f)
+                        snapTilt(accX, accY)
+                    },
+                )
+            }
+
+            CardTiltMode.HORIZONTAL_ONLY -> Modifier.pointerInput(tiltMode, reduceMotion) {
+                var accX = 0f
+                var accY = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        springReturnJob?.cancel()
+                        accX = tiltRotX.value
+                        accY = tiltRotY.value
+                    },
+                    onDragEnd = { springTiltBack() },
+                    onDragCancel = { springTiltBack() },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        accY = (accY + dragAmount * 0.12f).coerceIn(-15f, 15f)
+                        accX = (accX - dragAmount * 0.03f).coerceIn(-5f, 5f)
+                        snapTilt(accX, accY)
                     },
                 )
             }
         }
-        tiltMod.pointerInput(onClick) {
+        tiltMod.pointerInput(interactiveTilt, reduceMotion) {
             detectTapGestures(
                 onPress = {
                     scope.launch { tapScale.animateTo(0.97f, tween(90)) }
@@ -784,13 +920,13 @@ fun VirtualCard(
                             animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
                         )
                     }
-                    onClick?.invoke()
+                    latestOnClick?.invoke()
                 },
             )
         }
     } else if (onClick != null) {
-        Modifier.pointerInput(onClick) {
-            detectTapGestures(onTap = { onClick() })
+        Modifier.pointerInput(Unit) {
+            detectTapGestures(onTap = { latestOnClick?.invoke() })
         }
     } else {
         Modifier
@@ -828,8 +964,8 @@ fun VirtualCard(
         val artworkScale = 1f / fontScale.coerceAtMost(1.35f)
         val wordmarkSp = ((maxWidth.value * 0.145f).coerceIn(20f, 30f) * artworkScale).sp
         val holderSp = ((if (isCompactCard) 9.5f else 11.8f) * (1f / fontScale.coerceAtMost(1.15f))).sp
-        val brandCapsSp = ((maxWidth.value * 0.064f).coerceIn(9.5f, 13.5f) * artworkScale).sp
-        val virtualSubSp = ((maxWidth.value * 0.049f).coerceIn(8f, 10.5f) * artworkScale).sp
+        val brandCapsSp = ((maxWidth.value * 0.056f).coerceIn(8.8f, 12.2f) * artworkScale).sp
+        val virtualSubSp = ((maxWidth.value * 0.046f).coerceIn(7.8f, 10.2f) * artworkScale).sp
 
         // Pola guilloché halus + dot-matrix + kilau dinamis saat miring/diketuk
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -996,7 +1132,7 @@ fun VirtualCard(
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = brandCapsSp,
-                        letterSpacing = 0.6.sp,
+                        letterSpacing = 0.35.sp,
                         color = subTextColor,
                         maxLines = 1,
                         softWrap = false,

@@ -104,6 +104,10 @@ class CardsViewModel @Inject constructor(
         _uiState.update { it.copy(hideBalance = !it.hideBalance) }
     }
 
+    fun setHideBalance(hidden: Boolean) {
+        _uiState.update { it.copy(hideBalance = hidden) }
+    }
+
     fun resetFormState() {
         _uiState.update {
             it.copy(
