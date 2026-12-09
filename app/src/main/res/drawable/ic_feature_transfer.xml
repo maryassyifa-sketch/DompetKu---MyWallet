@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <!-- Roof pediment (bank / transfer hub) -->
+    <path
+        android:fillColor="#FFCE38"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M6,12 L17.5,5 L29,12 Z" />
+    <!-- Columns body -->
+    <path
+        android:fillColor="#FDAE27"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M8.5,12 L26.5,12 L26.5,23.5 L8.5,23.5 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M14,12.5 L14,23 M21,12.5 L21,23" />
+    <!-- Base platform -->
+    <path
+        android:fillColor="#FFF3D6"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M6,23.5 L29,23.5 L29,26.5 L6,26.5 Z" />
+    <!-- Magenta circular transfer badge (bottom-left) -->
+    <path
+        android:fillColor="#A605AD"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.8"
+        android:pathData="M9.5,18 A5.5,5.5 0 1,0 9.5,29 A5.5,5.5 0 1,0 9.5,18 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M7,22.2 L12,22.2 M10.4,20.5 L12.2,22.2 L10.4,23.8 M12,25 L7,25 M8.6,23.4 L6.8,25 L8.6,26.6" />
+</vector>

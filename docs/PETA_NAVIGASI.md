@@ -74,14 +74,37 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 
 ---
 
-## 3. Transaksi: Catat, Riwayat, & Transfer (M4–M5)
+## 3. Transaksi: Beranda, Tab Transaksi Penuh, Catat, Riwayat, & Transfer (M4–M6)
 
 | Layar Asal | Elemen | Tujuan (Route / Aksi) | Animasi Transisi | Status |
 |---|---|---|---|---|
-| `TransactionsScreen` (sementara Sesi 2; tampilan referensi penuh di M6) | Tombol `Catat Pemasukan` | `transactions/add/income` | Press scale + Modal Vertikal | Selesai (M4) |
-| `TransactionsScreen` | Tombol `Catat Pengeluaran` | `transactions/add/expense` | Press scale + Modal Vertikal | Selesai (M4) |
-| `TransactionsScreen` | Tombol `Transfer Antar Dompet` | `transactions/transfer` | Press scale + Modal Vertikal | Selesai (M5) |
-| `TransactionsScreen` | Tombol `Riwayat Transaksi` | `transactions/history` | Press scale + Slide Horizontal (Push) | Selesai (M4) |
+| `HomeScreen` | Avatar inisial / foto pengguna (kanan atas) | Pindah ke tab `profile` | Press scale + Tab Crossfade | Selesai (M6) |
+| `HomeScreen` | Ikon Mata pada `BalanceHeroCard` | Toggle tampil/sembunyi saldo total | Crossfade & skala ikon mata + slide vertikal teks saldo | Selesai (M6) |
+| `HomeScreen` | Chip `Dompet Utama ›` pada `BalanceHeroCard` | `pockets/{primaryId}` (atau tab `pockets`) | Press scale + Slide Horizontal (Push) | Selesai (M6) |
+| `HomeScreen` | Baris `Lihat Semua Dompet ›` pada `BalanceHeroCard` | Pindah ke tab `pockets` | Press scale + Tab Crossfade | Selesai (M6) |
+| `HomeScreen` | Aksi cepat `Transfer` | `transactions/transfer` | Press scale + Modal Vertikal | Selesai (M6) |
+| `HomeScreen` | Aksi cepat `Dompet` | Pindah ke tab `pockets` | Press scale + Tab Crossfade | Selesai (M6) |
+| `HomeScreen` | Aksi cepat `Catat` | Bottom Sheet pilih `Catat Pengeluaran` (`transactions/add/expense`) / `Catat Pemasukan` (`transactions/add/income`) | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
+| `HomeScreen` | Aksi cepat & Shortcut `Laporan` | Sementara bertanda `"Segera hadir"` hingga M8 (`reports`), membuka Bottom Sheet info Laporan PDF + pintasan `transactions/history` | Press scale + Bottom Sheet naik pegas | Selesai sementara (M6 → penuh M8) |
+| `HomeScreen` | Aksi cepat `Lainnya` & `Shortcut → Lihat Semua` | Bottom Sheet `Fitur Lainnya` (aksi aktif MVP + `Kurs` & layanan mendatang) | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
+| `HomeScreen` | Banner `Atur Semua Dompetmu` | Pindah ke tab `pockets` | Press scale + Tab Crossfade | Selesai (M6) |
+| `HomeScreen` | Shortcut `Catat Masuk` / `Catat Keluar` / `Hubungkan` | `transactions/add/income` / `transactions/add/expense` / `pockets/link` | Press scale + Modal Vertikal / Slide Horizontal | Selesai (M6) |
+| `HomeScreen` | Shortcut `Kurs` (titik masuk M10) | Bottom Sheet `"Segera hadir"` Kurs Mata Uang (diaktifkan di M10) | Press scale + Bottom Sheet naik pegas | Selesai placeholder (M6 → aktif M10) |
+| `HomeScreen` | Shortcut `Tagihan` / `Pulsa & Data` / `QRIS` | Bottom Sheet `"Segera hadir"` konsisten | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
+| `HomeScreen` | `Aktivitas Terbaru → Lihat Semua` | `transactions/history` | Slide Horizontal (Push) | Selesai (M6) |
+| `HomeScreen` | Baris transaksi (5 terbaru Firestore) | Bottom Sheet `Rincian Transaksi` bergaya struk | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
+| `HomeScreen` | Tombol `Catat Transaksi` (kosong) / `Coba Lagi` (error) | Bottom Sheet Catat / muat ulang stream | Press scale | Selesai (M6) |
+| `TransactionsScreen` | Ikon Dokumen / Struk (kanan atas) | `transactions/history` | Press scale + Slide Horizontal (Push) | Selesai (M6) |
+| `TransactionsScreen` | Tile `Transfer Antar Dompet` | `transactions/transfer` | Press scale + Modal Vertikal | Selesai (M6) |
+| `TransactionsScreen` | Tile `Catat Pemasukan` | `transactions/add/income` | Press scale + Modal Vertikal | Selesai (M6) |
+| `TransactionsScreen` | Tile `Catat Pengeluaran` | `transactions/add/expense` | Press scale + Modal Vertikal | Selesai (M6) |
+| `TransactionsScreen` | Tile `Laporan` | Sementara bertanda `"Segera hadir"` hingga M8 (`reports`), membuka Bottom Sheet info Laporan PDF + pintasan `transactions/history` | Press scale + Bottom Sheet naik pegas | Selesai sementara (M6 → penuh M8) |
+| `TransactionsScreen` | Tile `Topup Pulsa & Data` / `PLN` / `Internet & TV` | Bottom Sheet `"Segera hadir"` konsisten | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
+| `TransactionsScreen` | Tile `Fitur Lainnya` | Bottom Sheet `Fitur Lainnya` berkategori (aksi aktif MVP + `Kurs` & layanan `"Segera hadir"`) | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
+| `TransactionsScreen` | Pil `Tagih Uang` & `Scan QRIS` | Bottom Sheet `"Segera hadir"` konsisten | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
+| `TransactionsScreen` | `Kartu Dompetku → Lihat Semua` & kartu mini | Pindah ke tab `cards` (atau `cards/add` saat kosong di M7) | Press scale + Tab Crossfade | Selesai (M6 → penuh M7) |
+| `TransactionsScreen` | Pil dompet & ikon mata di bawah `Kartu Dompetku` | `pockets/{id}` / toggle sembunyi saldo dengan crossfade mata | Press scale + Crossfade mata | Selesai (M6) |
+| `TransactionsScreen` | Tile `Kurs Mata Uang` (`Layanan Lainnya`) | Bottom Sheet `"Segera hadir"` Kurs Mata Uang (diaktifkan di M10) | Press scale + Bottom Sheet naik pegas | Selesai placeholder (M6 → aktif M10) |
 | `AddTransactionScreen` (`transactions/add/{type}`) | Tombol `←` | `popBackStack()` | Modal Vertikal (turun) | Selesai (M4) |
 | `AddTransactionScreen` | Switch `Pengeluaran` / `Pemasukan` | Ubah jenis transaksi & daftar kategori | `animateColorAsState` + crossfade kategori | Selesai (M4) |
 | `AddTransactionScreen` | Input Nominal + Chip cepat `+10rb` / `+50rb` / `+100rb` / `+500rb` | Tambah & format Rupiah otomatis + pratinjau saldo akhir | Press scale + hitung saldo pratinjau | Selesai (M4) |
@@ -91,7 +114,7 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 | `AddTransactionScreen` | Tombol `Simpan Pengeluaran` / `Simpan Pemasukan` | `db.runTransaction` → Bottom Sheet centang sukses (`Selesai` / `Catat Lagi`) | Loading → centang tombol + Canvas centang sukses; shake jika saldo kurang/invalid | Selesai (M4) |
 | `TransactionHistoryScreen` (`transactions/history`) | Tombol `←` | `popBackStack()` | Slide Horizontal (Pop) | Selesai (M4) |
 | `TransactionHistoryScreen` | Kolom cari, chip tipe (`Semua`/`Pemasukan`/`Pengeluaran`/`Transfer`), chip Dompet | Filter daftar transaksi secara real-time | `animateItem()` pada daftar | Selesai (M4) |
-| `TransactionHistoryScreen` | Baris `TransactionRow` | Bottom Sheet detail transaksi (nominal, dompet, kategori, waktu, catatan) | Press scale + Bottom Sheet naik pegas | Selesai (M4) |
+| `TransactionHistoryScreen` | Baris `TransactionRow` | Bottom Sheet `Rincian Transaksi` bergaya struk (nominal, ID, dompet, kategori, waktu, biaya, catatan) | Press scale + Bottom Sheet naik pegas | Selesai (M4 → struk M6) |
 | `TransferScreen` (`transactions/transfer`) | Tombol `←` | `popBackStack()` | Modal Vertikal (turun) | Selesai (M5) |
 | `TransferScreen` | Kartu `Dari Dompet` / `Ke Dompet` | Bottom Sheet pilih dompet (mencegah dompet sama) | Bottom Sheet naik pegas + scrim | Selesai (M5) |
 | `TransferScreen` | Tombol Tukar (`⇅`) | Tukar dompet asal & tujuan | Rotasi 180° + press scale | Selesai (M5) |
@@ -101,12 +124,10 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 
 ---
 
-## 4. Layar di Luar Sesi 2 (Sesi 3: M6–M9)
+## 4. Layar Tahap Berikutnya (M7–M9)
 
 | Layar Asal | Elemen | Tujuan | Status |
 |---|---|---|---|
-| `HomeScreen` | Hero saldo, 5 aksi cepat, banner, shortcut 4×2, aktivitas terbaru | Tab & fitur terkait | Belum (M6) |
-| `TransactionsScreen` | Grid 4×2 referensi, pil Tagih Uang & Scan QRIS, ringkasan Kartu Dompetku | Fitur transaksi & `cards` | Belum (M6) |
 | `CardsScreen` & `AddCardScreen` | Panduan, `?`, `+`, `VirtualCard`, pilih tema & dompet | `cards/add` & sheet panduan | Belum (M7) |
 | `ReportScreen` | Filter periode/dompet, `Simpan PDF`, `Bagikan` | `reports` + PDF Downloads/Share | Belum (M8) |
 | `ProfileScreen`, `EditProfileScreen`, `ChangePinScreen` | Ubah nama, ganti PIN, keluar, arsip | `profile/edit`, `profile/pin` | Belum (M9) |

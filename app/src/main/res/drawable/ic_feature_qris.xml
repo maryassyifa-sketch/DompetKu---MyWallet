@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+    <!-- Magenta scanner corner brackets -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#A605AD"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M6,12 L6,7.5 C6,6.7 6.7,6 7.5,6 L12,6 M24,6 L28.5,6 C29.3,6 30,6.7 30,7.5 L30,12 M6,24 L6,28.5 C6,29.3 6.7,30 7.5,30 L12,30 M24,30 L28.5,30 C29.3,30 30,29.3 30,28.5 L30,24" />
+    <!-- Crisp QR finder squares -->
+    <path
+        android:fillColor="#FDAE27"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M10.5,10.5 L16.2,10.5 L16.2,16.2 L10.5,16.2 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M19.8,10.5 L25.5,10.5 L25.5,16.2 L19.8,16.2 Z M10.5,19.8 L16.2,19.8 L16.2,25.5 L10.5,25.5 Z" />
+    <!-- QR data modules bottom-right -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M19.8,19.8 L22.2,19.8 L22.2,22.2 L19.8,22.2 Z M23.3,19.8 L25.5,19.8 L25.5,22.2 L23.3,22.2 Z M23.3,23.3 L25.5,23.3 L25.5,25.5 L23.3,25.5 Z M19.8,23.3 L22.2,23.3 L22.2,25.5 L19.8,25.5 Z" />
+</vector>

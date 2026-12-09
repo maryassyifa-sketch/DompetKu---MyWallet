@@ -348,4 +348,87 @@
     <string name="transfer_error_need_two_pockets_title">Butuh Minimal 2 Dompet</string>
     <string name="transfer_error_need_two_pockets_subtitle">Tambahkan minimal satu dompet lagi agar kamu bisa melakukan transfer antar dompet.</string>
     <string name="transfer_error_select_both">Pilih dompet asal dan dompet tujuan terlebih dahulu.</string>
+
+    <!-- M6a Beranda (HomeScreen) -->
+    <string name="home_total_balance_label">Saldo Total</string>
+    <string name="home_see_all_pockets">Lihat Semua Dompet</string>
+    <string name="home_quick_transfer">Transfer</string>
+    <string name="home_quick_pockets">Dompet</string>
+    <string name="home_quick_record">Catat</string>
+    <string name="home_quick_reports">Laporan</string>
+    <string name="home_quick_more">Lainnya</string>
+    <string name="home_banner_title">Atur Semua Dompetmu</string>
+    <string name="home_banner_subtitle">Catat keuangan, tabungan, dan e-wallet jadi lebih mudah.</string>
+    <string name="home_banner_cta">Kelola Dompet</string>
+    <string name="home_shortcut_title">Shortcut</string>
+    <string name="home_shortcut_income">Catat Masuk</string>
+    <string name="home_shortcut_expense">Catat Keluar</string>
+    <string name="home_shortcut_link">Hubungkan</string>
+    <string name="home_shortcut_reports">Laporan</string>
+    <string name="home_shortcut_kurs">Kurs</string>
+    <string name="home_shortcut_bills">Tagihan</string>
+    <string name="home_shortcut_pulsa">Pulsa &amp; Data</string>
+    <string name="home_shortcut_qris">QRIS</string>
+    <string name="home_recent_title">Aktivitas Terbaru</string>
+    <string name="home_recent_empty_title">Belum ada aktivitas terbaru</string>
+    <string name="home_recent_empty_subtitle">Catat pemasukan atau pengeluaran pertamamu agar ringkasan tampil di sini.</string>
+    <string name="home_recent_empty_cta">Catat Transaksi</string>
+    <string name="home_record_sheet_title">Catat Transaksi</string>
+    <string name="home_record_sheet_subtitle">Pilih jenis catatan keuangan yang ingin ditambahkan.</string>
+    <string name="home_record_expense_desc">Belanja, makan, transportasi, atau tagihan</string>
+    <string name="home_record_income_desc">Gaji, bonus, hadiah, atau pemasukan lain</string>
+    <string name="home_error_load">Gagal memuat ringkasan Beranda. Periksa koneksi internetmu lalu coba lagi.</string>
+    <string name="cd_profile_avatar">Buka profil pengguna</string>
+
+    <!-- M6b Transaksi (TransactionsScreen) & Fitur Lainnya & Kurs -->
+    <string name="trx_section_transfer_pay">Transfer &amp; Bayar</string>
+    <string name="trx_tile_transfer">Transfer Antar Dompet</string>
+    <string name="trx_tile_income">Catat Pemasukan</string>
+    <string name="trx_tile_expense">Catat Pengeluaran</string>
+    <string name="trx_tile_reports">Laporan</string>
+    <string name="trx_tile_pulsa">Topup Pulsa &amp; Data</string>
+    <string name="trx_tile_pln">PLN</string>
+    <string name="trx_tile_internet">Internet &amp; TV</string>
+    <string name="trx_tile_more">Fitur Lainnya</string>
+    <string name="trx_pill_request_money">Tagih Uang</string>
+    <string name="trx_pill_scan_qris">Scan QRIS</string>
+    <string name="trx_section_cards">Kartu Dompetku</string>
+    <string name="trx_section_other_services">Layanan Lainnya</string>
+    <string name="trx_tile_kurs_title">Kurs Mata Uang</string>
+    <string name="trx_tile_kurs_subtitle">Pantau kurs dan konversi mata uang asing secara langsung.</string>
+    <string name="trx_card_empty_title">Belum ada kartu virtual</string>
+    <string name="trx_card_empty_subtitle">Buat kartu tampilan Dompetku yang terhubung ke dompetmu.</string>
+    <string name="trx_card_empty_cta">Buat Kartu</string>
+    <string name="trx_card_virtual_label">Kartu Virtual</string>
+    <string name="trx_card_masked_last4">•••• %1$s</string>
+    <string name="trx_coming_soon_kurs_title">Kurs Mata Uang</string>
+    <string name="trx_coming_soon_kurs_desc">Fitur pemantau kurs dan konversi mata uang asing (Frankfurter) akan diaktifkan pada tahap M10.</string>
+    <string name="trx_coming_soon_pulsa_desc">Pembelian pulsa dan paket data langsung dari Dompetku akan segera tersedia pada pembaruan berikutnya.</string>
+    <string name="trx_coming_soon_pln_desc">Pembelian token listrik dan pembayaran tagihan PLN akan segera tersedia pada pembaruan berikutnya.</string>
+    <string name="trx_coming_soon_internet_desc">Pembayaran tagihan internet rumah dan TV kabel akan segera tersedia pada pembaruan berikutnya.</string>
+    <string name="trx_coming_soon_bills_desc">Pembayaran tagihan rutin bulanan akan segera tersedia pada pembaruan berikutnya.</string>
+    <string name="trx_coming_soon_request_desc">Fitur kirim permintaan pembayaran ke teman atau keluarga akan segera hadir di Dompetku.</string>
+    <string name="trx_coming_soon_qris_desc">Pembayaran instan lewat pemindaian kode QRIS membutuhkan integrasi mitra resmi dan akan segera hadir.</string>
+    <string name="trx_coming_soon_generic_desc">Layanan %1$s belum tersedia pada versi MVP saat ini dan akan hadir pada pembaruan Dompetku mendatang.</string>
+
+    <!-- Sheet Fitur Lainnya (gaya referensi Transaksi - Fitur Lainnya) -->
+    <string name="more_features_title">Fitur Lainnya</string>
+    <string name="more_features_group_active">Aktif di Dompetku</string>
+    <string name="more_features_group_fx">Kurs &amp; Valas</string>
+    <string name="more_features_group_mobile">Seluler</string>
+    <string name="more_features_group_bills">Tagihan</string>
+    <string name="more_features_group_charity">Dompetku Berbagi</string>
+    <string name="more_features_topup_pulsa">Top Up Pulsa</string>
+    <string name="more_features_topup_data">Top Up Data</string>
+    <string name="more_features_pln">Listrik PLN</string>
+    <string name="more_features_credit_card">Kartu Kredit</string>
+    <string name="more_features_pdam">PDAM</string>
+    <string name="more_features_zakat">Zakat</string>
+    <string name="more_features_sedekah">Sedekah</string>
+
+    <!-- Rincian Transaksi (gaya struk referensi) -->
+    <string name="trx_receipt_title">Rincian Transaksi</string>
+    <string name="trx_receipt_id_label">ID Transaksi</string>
+    <string name="trx_receipt_fee_label">Biaya</string>
+    <string name="trx_receipt_fee_free">Gratis</string>
 </resources>

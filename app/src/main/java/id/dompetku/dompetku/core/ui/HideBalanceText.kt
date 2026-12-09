@@ -6,16 +6,17 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,7 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,6 +43,7 @@ import id.dompetku.dompetku.core.theme.DompetkuDimens
 import id.dompetku.dompetku.core.theme.DompetkuTextStyles
 import id.dompetku.dompetku.core.theme.DompetkuTheme
 import id.dompetku.dompetku.core.theme.LocalReduceMotion
+import id.dompetku.dompetku.core.theme.pressScaleClickable
 import id.dompetku.dompetku.core.util.RupiahFormat
 import kotlin.math.roundToLong
 
@@ -112,28 +116,63 @@ fun HideBalanceText(
         }
 
         if (showEyeToggle && onToggleHidden != null) {
-            val interactionSource = remember { MutableInteractionSource() }
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onToggleHidden,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(
-                        id = if (hidden) R.drawable.ic_eye_open else R.drawable.ic_eye_closed,
-                    ),
-                    contentDescription = stringResource(
-                        if (hidden) R.string.cd_show_balance else R.string.cd_hide_balance,
-                    ),
-                    modifier = Modifier.size(eyeIconSize),
-                )
-            }
+            AnimatedEyeToggle(
+                hidden = hidden,
+                onToggle = onToggleHidden,
+                iconSize = eyeIconSize,
+            )
+        }
+    }
+}
+
+/**
+ * Tombol ikon mata dengan animasi crossfade + skala pegas halus saat toggle sembunyi/tampil saldo.
+ */
+@Composable
+fun AnimatedEyeToggle(
+    hidden: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 24.dp,
+    touchTargetSize: Dp = 36.dp,
+    iconTint: Color? = null,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    Box(
+        modifier = modifier
+            .size(touchTargetSize)
+            .clip(CircleShape)
+            .pressScaleClickable(
+                pressedScale = 0.88f,
+                role = Role.Button,
+                indication = null,
+                hapticFeedback = true,
+                onClick = onToggle,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = hidden,
+            transitionSpec = {
+                if (reduceMotion) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else {
+                    (fadeIn(tween(180)) + scaleIn(initialScale = 0.78f, animationSpec = tween(180))) togetherWith
+                        (fadeOut(tween(140)) + scaleOut(targetScale = 0.78f, animationSpec = tween(140)))
+                }
+            },
+            label = "eye_icon_crossfade",
+        ) { isHidden ->
+            Image(
+                painter = painterResource(
+                    id = if (isHidden) R.drawable.ic_eye_open else R.drawable.ic_eye_closed,
+                ),
+                contentDescription = stringResource(
+                    if (isHidden) R.string.cd_show_balance else R.string.cd_hide_balance,
+                ),
+                colorFilter = iconTint?.let { ColorFilter.tint(it) },
+                modifier = Modifier.size(iconSize),
+            )
         }
     }
 }

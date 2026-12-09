@@ -2,6 +2,7 @@ package id.dompetku.dompetku.feature.transactions
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
@@ -41,7 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -486,59 +490,270 @@ fun TransactionDetailBottomSheet(
     val sourceName = pocketNames[transaction.pocketId] ?: stringResource(R.string.summary_label_pocket)
     val destName = transaction.toPocketId?.let { pocketNames[it] }
 
+    val receiptHeading = when (transaction.type) {
+        TransactionEntry.TYPE_TRANSFER -> if (destName != null) {
+            stringResource(R.string.trx_transfer_row_title, destName)
+        } else {
+            stringResource(R.string.trx_type_transfer)
+        }
+        else -> transaction.note?.takeIf { it.isNotBlank() }
+            ?: category?.let { stringResource(it.labelRes) }
+            ?: if (transaction.type == TransactionEntry.TYPE_INCOME) {
+                stringResource(R.string.trx_type_income)
+            } else {
+                stringResource(R.string.trx_type_expense)
+            }
+    }
+    val badgeInitials = receiptHeading
+        .split(" ")
+        .filter { it.isNotBlank() }
+        .take(2)
+        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+        .joinToString("")
+        .ifEmpty { "DK" }
+    val shortTxId = transaction.id
+        .uppercase()
+        .takeIf { it.isNotBlank() }
+        ?.let { if (it.length > 14) it.take(14) else it }
+        ?: "DK-TRX"
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = DompetkuColors.Surface,
+        containerColor = DompetkuColors.Background,
         shape = DompetkuRadii.BottomSheetTop,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = DompetkuDimens.SpaceXl, vertical = DompetkuDimens.SpaceMd),
+                .padding(horizontal = DompetkuDimens.SpaceMd, vertical = DompetkuDimens.SpaceXs),
         ) {
-            Text(
-                text = stringResource(R.string.trx_history_detail_title),
-                style = DompetkuTextStyles.SectionTitle,
-                color = DompetkuColors.TextHeading,
-            )
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
-            Text(
-                text = when (transaction.type) {
-                    TransactionEntry.TYPE_INCOME -> RupiahFormat.formatSigned(transaction.amount, isPositive = true)
-                    TransactionEntry.TYPE_EXPENSE -> RupiahFormat.formatSigned(transaction.amount, isPositive = false)
-                    else -> RupiahFormat.format(transaction.amount)
-                },
-                style = DompetkuTextStyles.AuthTitle,
-                color = when (transaction.type) {
-                    TransactionEntry.TYPE_INCOME -> DompetkuColors.Income
-                    TransactionEntry.TYPE_EXPENSE -> DompetkuColors.Expense
-                    else -> DompetkuColors.TextHeading
-                },
-            )
-            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
-            HorizontalDivider(color = DompetkuColors.Divider)
+            // Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = DompetkuDimens.SpaceXxs),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.trx_receipt_title),
+                    style = DompetkuTextStyles.SectionTitle,
+                    color = DompetkuColors.TextHeading,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(DompetkuColors.SurfaceInput)
+                        .pressScaleClickable(pressedScale = 0.9f, onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.action_cancel),
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
 
-            Column(verticalArrangement = Arrangement.spacedBy(DompetkuDimens.SpaceSm)) {
-                if (transaction.type == TransactionEntry.TYPE_TRANSFER) {
-                    DetailInfoRow(stringResource(R.string.summary_label_from_pocket), sourceName)
-                    if (destName != null) {
-                        DetailInfoRow(stringResource(R.string.summary_label_to_pocket), destName)
+            // Kartu Struk Bergaya Referensi Rincian Transaksi (notched divider + dashed line)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .softCardShadow(shape = DompetkuRadii.CardLarge)
+                    .clip(DompetkuRadii.CardLarge)
+                    .background(DompetkuColors.Surface),
+            ) {
+                // Header struk: judul + sumber + lingkaran inisial amber
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = DompetkuDimens.SpaceLg,
+                            end = DompetkuDimens.SpaceLg,
+                            top = DompetkuDimens.SpaceLg,
+                            bottom = DompetkuDimens.SpaceMd,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = receiptHeading,
+                            style = DompetkuTextStyles.SectionTitle,
+                            color = DompetkuColors.TextMuted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = sourceName.uppercase(),
+                            style = DompetkuTextStyles.PocketSubtitle,
+                            color = DompetkuColors.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                } else {
-                    DetailInfoRow(stringResource(R.string.summary_label_pocket), sourceName)
-                    if (category != null) {
-                        DetailInfoRow(stringResource(R.string.summary_label_category), stringResource(category.labelRes))
+                    Spacer(modifier = Modifier.width(DompetkuDimens.SpaceSm))
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(DompetkuColors.Primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = badgeInitials,
+                            style = DompetkuTextStyles.CardHeader,
+                            color = DompetkuColors.Surface,
+                        )
                     }
                 }
-                DetailInfoRow(
-                    stringResource(R.string.summary_label_date),
-                    DateFormat.formatFullDateTime(transaction.occurredAt),
-                )
-                if (!transaction.note.isNullOrBlank()) {
-                    DetailInfoRow(stringResource(R.string.summary_label_note), transaction.note)
+
+                // Garis putus-putus dengan lekukan tiket kiri-kanan (meniru struk referensi)
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(20.dp),
+                ) {
+                    val midY = size.height / 2f
+                    val notchRadius = 9.dp.toPx()
+                    drawLine(
+                        color = DompetkuColors.Divider,
+                        start = Offset(notchRadius + 8.dp.toPx(), midY),
+                        end = Offset(size.width - notchRadius - 8.dp.toPx(), midY),
+                        strokeWidth = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f),
+                    )
+                    drawCircle(
+                        color = DompetkuColors.Background,
+                        radius = notchRadius,
+                        center = Offset(0f, midY),
+                    )
+                    drawCircle(
+                        color = DompetkuColors.Background,
+                        radius = notchRadius,
+                        center = Offset(size.width, midY),
+                    )
+                }
+
+                // Isi struk: nominal besar + pasangan label-atas / nilai-bawah
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = DompetkuDimens.SpaceLg,
+                            end = DompetkuDimens.SpaceLg,
+                            top = DompetkuDimens.SpaceXs,
+                            bottom = DompetkuDimens.SpaceLg,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Text(
+                        text = when (transaction.type) {
+                            TransactionEntry.TYPE_INCOME -> RupiahFormat.formatSigned(transaction.amount, isPositive = true)
+                            TransactionEntry.TYPE_EXPENSE -> RupiahFormat.formatSigned(transaction.amount, isPositive = false)
+                            else -> RupiahFormat.format(transaction.amount)
+                        },
+                        style = DompetkuTextStyles.AuthTitle.copy(fontFeatureSettings = "tnum"),
+                        color = when (transaction.type) {
+                            TransactionEntry.TYPE_INCOME -> DompetkuColors.Income
+                            TransactionEntry.TYPE_EXPENSE -> DompetkuColors.TextHeading
+                            else -> DompetkuColors.TextHeading
+                        },
+                    )
+
+                    ReceiptFieldRow(
+                        label = stringResource(R.string.trx_receipt_id_label),
+                        value = shortTxId,
+                    )
+
+                    if (transaction.type == TransactionEntry.TYPE_TRANSFER) {
+                        ReceiptFieldRow(
+                            label = stringResource(R.string.summary_label_from_pocket),
+                            value = sourceName,
+                        )
+                        if (destName != null) {
+                            ReceiptFieldRow(
+                                label = stringResource(R.string.summary_label_to_pocket),
+                                value = destName,
+                            )
+                        }
+                    } else {
+                        ReceiptFieldRow(
+                            label = stringResource(R.string.summary_label_pocket),
+                            value = sourceName,
+                        )
+                    }
+
+                    ReceiptFieldRow(
+                        label = stringResource(R.string.summary_label_date),
+                        value = DateFormat.formatFullDateTime(transaction.occurredAt),
+                    )
+
+                    ReceiptFieldRow(
+                        label = stringResource(R.string.trx_receipt_fee_label),
+                        value = stringResource(R.string.trx_receipt_fee_free),
+                    )
+
+                    if (!transaction.note.isNullOrBlank()) {
+                        ReceiptFieldRow(
+                            label = stringResource(R.string.summary_label_note),
+                            value = transaction.note,
+                        )
+                    }
+                }
+            }
+
+            // Kartu kategori terpisah di bawah struk (meniru blok Kategori bawah pada struk referensi)
+            if (category != null) {
+                Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .softCardShadow(shape = DompetkuRadii.CardMedium)
+                        .clip(DompetkuRadii.CardMedium)
+                        .background(DompetkuColors.Surface)
+                        .padding(horizontal = DompetkuDimens.SpaceLg, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.summary_label_category),
+                        style = DompetkuTextStyles.InputBody,
+                        color = DompetkuColors.TextSecondary,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (transaction.type == TransactionEntry.TYPE_INCOME) {
+                                        DompetkuColors.IncomeContainer
+                                    } else {
+                                        DompetkuColors.BadgeComingSoonBg
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                painter = painterResource(id = category.iconRes),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(DompetkuDimens.SpaceXs))
+                        Text(
+                            text = stringResource(category.labelRes),
+                            style = DompetkuTextStyles.CardHeader,
+                            color = DompetkuColors.TextHeading,
+                        )
+                    }
                 }
             }
 
@@ -553,21 +768,18 @@ fun TransactionDetailBottomSheet(
 }
 
 @Composable
-private fun DetailInfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
+private fun ReceiptFieldRow(label: String, value: String) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = label,
             style = DompetkuTextStyles.PocketSubtitle,
             color = DompetkuColors.TextSecondary,
         )
-        Spacer(modifier = Modifier.width(DompetkuDimens.SpaceMd))
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
-            style = DompetkuTextStyles.PocketBalance,
-            color = DompetkuColors.TextPrimary,
+            style = DompetkuTextStyles.InputBody,
+            color = DompetkuColors.TextHeading,
         )
     }
 }

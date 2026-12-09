@@ -48,6 +48,7 @@ fun TransactionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     perspectivePocketId: String? = null,
+    elevated: Boolean = true,
 ) {
     val category = Categories.findByKey(transaction.categoryKey)
     val sourcePocketName = pocketNames[transaction.pocketId] ?: stringResource(R.string.summary_label_pocket)
@@ -119,14 +120,24 @@ fun TransactionRow(
 
     val relativeTime = DateFormat.formatRelativeDateTime(transaction.occurredAt)
 
-    Row(
-        modifier = modifier
+    val containerModifier = if (elevated) {
+        modifier
             .fillMaxWidth()
             .subtleCardShadow(shape = DompetkuRadii.CardSmall)
             .clip(DompetkuRadii.CardSmall)
             .background(DompetkuColors.Surface)
             .pressScaleClickable(role = Role.Button, onClick = onClick)
-            .padding(DompetkuDimens.SpaceMd),
+            .padding(DompetkuDimens.SpaceMd)
+    } else {
+        modifier
+            .fillMaxWidth()
+            .clip(DompetkuRadii.CardSmall)
+            .pressScaleClickable(pressedScale = 0.98f, role = Role.Button, onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 2.dp)
+    }
+
+    Row(
+        modifier = containerModifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

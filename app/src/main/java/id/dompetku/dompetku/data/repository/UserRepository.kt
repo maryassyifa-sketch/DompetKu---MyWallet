@@ -1,10 +1,15 @@
 package id.dompetku.dompetku.data.repository
 
 import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import id.dompetku.dompetku.data.model.AppUser
 import id.dompetku.dompetku.data.model.Pocket
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,8 +20,64 @@ import javax.inject.Singleton
  */
 @Singleton
 class UserRepository @Inject constructor(
+    private val firebaseAuth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
 ) {
+    /**
+     * Mengamati profil pengguna aktif (`users/{uid}`) secara real-time mengikuti sesi FirebaseAuth.
+     */
+    fun observeCurrentUser(): Flow<AppUser?> = callbackFlow {
+        var snapshotRegistration: ListenerRegistration? = null
+        var activeUid: String? = null
+
+        fun attachForUser(firebaseUser: FirebaseUser?) {
+            val uid = firebaseUser?.uid
+            if (uid == activeUid && (uid == null || snapshotRegistration != null)) return
+            snapshotRegistration?.remove()
+            snapshotRegistration = null
+            activeUid = uid
+
+            if (uid == null) {
+                trySend(null)
+                return
+            }
+
+            snapshotRegistration = firestore.collection(COLLECTION_USERS)
+                .document(uid)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        close(error)
+                        return@addSnapshotListener
+                    }
+                    val docUser = snapshot?.toObject(AppUser::class.java)
+                    if (docUser != null) {
+                        trySend(docUser)
+                    } else {
+                        trySend(
+                            AppUser(
+                                displayName = firebaseUser.displayName
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: firebaseUser.email?.substringBefore("@").orEmpty(),
+                                phone = firebaseUser.phoneNumber,
+                                email = firebaseUser.email,
+                                photoUrl = firebaseUser.photoUrl?.toString(),
+                            ),
+                        )
+                    }
+                }
+        }
+
+        val authListener = FirebaseAuth.AuthStateListener { auth ->
+            attachForUser(auth.currentUser)
+        }
+        firebaseAuth.addAuthStateListener(authListener)
+        attachForUser(firebaseAuth.currentUser)
+
+        awaitClose {
+            firebaseAuth.removeAuthStateListener(authListener)
+            snapshotRegistration?.remove()
+        }
+    }
     /**
      * Memastikan dokumen `users/{uid}` dan dompet `Dompet Utama` terbentuk tepat satu kali.
      * Jika dokumen pengguna sudah ada, fungsi ini tidak menimpa nama atau saldo dompet yang ada.

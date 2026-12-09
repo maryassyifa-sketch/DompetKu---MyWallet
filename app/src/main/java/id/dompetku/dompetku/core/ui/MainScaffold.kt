@@ -31,11 +31,11 @@ import id.dompetku.dompetku.core.theme.DompetkuColors
 import id.dompetku.dompetku.core.theme.DompetkuDimens
 import id.dompetku.dompetku.core.theme.DompetkuTextStyles
 import id.dompetku.dompetku.core.theme.DompetkuTheme
-import id.dompetku.dompetku.core.theme.amberHeaderGlow
+import id.dompetku.dompetku.core.theme.dompetkuAmbientBackground
 
 /**
- * Kerangka utama untuk 5 tab Dompetku dengan latar #F9F9F9, gradien radial amber pojok kanan-atas
- * yang menembus area status bar edge-to-edge, dan AppBottomBar 5 tab.
+ * Kerangka utama untuk 5 tab Dompetku dengan latar #F9F9F9, gradien 2-warna amber -> off-white
+ * yang menembus area status bar edge-to-edge + pola geometris halus, dan AppBottomBar 5 tab.
  */
 @Composable
 fun MainScaffold(
@@ -52,7 +52,7 @@ fun MainScaffold(
             .background(DompetkuColors.Background)
             .then(
                 if (showHeaderGlow) {
-                    Modifier.amberHeaderGlow()
+                    Modifier.dompetkuAmbientBackground()
                 } else {
                     Modifier
                 },

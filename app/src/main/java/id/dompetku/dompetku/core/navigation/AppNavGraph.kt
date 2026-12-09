@@ -47,12 +47,14 @@ import id.dompetku.dompetku.core.theme.DompetkuDimens
 import id.dompetku.dompetku.core.theme.LocalReduceMotion
 import id.dompetku.dompetku.core.theme.amberHeaderGlow
 import id.dompetku.dompetku.core.ui.MainScaffold
+import id.dompetku.dompetku.core.ui.TabScreenState
 import id.dompetku.dompetku.feature.auth.AuthNavEvent
 import id.dompetku.dompetku.feature.auth.AuthViewModel
 import id.dompetku.dompetku.feature.auth.LoginScreen
 import id.dompetku.dompetku.feature.auth.OtpScreen
 import id.dompetku.dompetku.feature.cards.CardsScreen
 import id.dompetku.dompetku.feature.home.HomeScreen
+import id.dompetku.dompetku.feature.home.HomeViewModel
 import id.dompetku.dompetku.feature.pin.CreatePinScreen
 import id.dompetku.dompetku.feature.pin.EnterPinScreen
 import id.dompetku.dompetku.feature.pin.PinNavEvent
@@ -83,11 +85,13 @@ import id.dompetku.dompetku.feature.transactions.TransferScreen
 fun AppNavGraph(
     authViewModel: AuthViewModel = hiltViewModel(),
     pinViewModel: PinViewModel = hiltViewModel(),
+    homeViewModel: HomeViewModel = hiltViewModel(),
     pocketsViewModel: PocketsViewModel = hiltViewModel(),
     transactionsViewModel: TransactionsViewModel = hiltViewModel(),
 ) {
     val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
     val pinUiState by pinViewModel.uiState.collectAsStateWithLifecycle()
+    val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val pocketsUiState by pocketsViewModel.uiState.collectAsStateWithLifecycle()
     val transactionsUiState by transactionsViewModel.uiState.collectAsStateWithLifecycle()
     val reduceMotion = LocalReduceMotion.current
@@ -294,21 +298,23 @@ fun AppNavGraph(
         slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(180))
     }
 
+    val navigateToBottomTab: (String) -> Unit = { targetRoute ->
+        if (currentRoute != targetRoute) {
+            navController.navigate(targetRoute) {
+                popUpTo(Routes.HOME) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
     MainScaffold(
         currentRoute = currentRoute,
         showBottomBar = showBottomBar,
         showHeaderGlow = showBottomBar,
-        onTabSelected = { tab ->
-            if (currentRoute != tab.route) {
-                navController.navigate(tab.route) {
-                    popUpTo(Routes.HOME) {
-                        saveState = true
-                    }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            }
-        },
+        onTabSelected = { tab -> navigateToBottomTab(tab.route) },
     ) { innerPadding ->
         NavHost(
             navController = navController,
@@ -374,8 +380,42 @@ fun AppNavGraph(
                 )
             }
 
-            // Tab 1: Beranda (M6)
-            composable(Routes.HOME) { HomeScreen() }
+            // Tab 1: Beranda (M6a)
+            composable(Routes.HOME) {
+                HomeScreen(
+                    uiState = homeUiState,
+                    onToggleHideBalance = homeViewModel::toggleHideBalance,
+                    onProfileClick = { navigateToBottomTab(Routes.PROFILE) },
+                    onPrimaryPocketClick = { pocketId ->
+                        navController.navigate(Routes.pocketDetail(pocketId))
+                    },
+                    onSeeAllPocketsClick = { navigateToBottomTab(Routes.POCKETS) },
+                    onAddPocketClick = {
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.POCKETS_NEW)
+                    },
+                    onTransferClick = {
+                        transactionsViewModel.resetFormState()
+                        navController.navigate(Routes.transfer())
+                    },
+                    onAddIncomeClick = {
+                        transactionsViewModel.resetFormState()
+                        navController.navigate(Routes.addTransaction(TransactionEntry.TYPE_INCOME))
+                    },
+                    onAddExpenseClick = {
+                        transactionsViewModel.resetFormState()
+                        navController.navigate(Routes.addTransaction(TransactionEntry.TYPE_EXPENSE))
+                    },
+                    onLinkProviderClick = {
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.POCKETS_LINK)
+                    },
+                    onOpenHistoryClick = {
+                        navController.navigate(Routes.transactionHistory())
+                    },
+                    onRetry = homeViewModel::startObserving,
+                )
+            }
 
             // Tab 2: Dompet (M3)
             composable(Routes.POCKETS) {
@@ -579,9 +619,21 @@ fun AppNavGraph(
                 )
             }
 
-            // Tab 3: Transaksi (pintu masuk M4-M5; tampilan grid referensi penuh di M6)
+            // Tab 3: Transaksi (M6b penuh sesuai Transaksi.jpeg)
             composable(Routes.TRANSACTIONS) {
+                val trxTabState = when {
+                    transactionsUiState.isLoading && transactionsUiState.activePockets.isEmpty() ->
+                        TabScreenState.Loading
+                    transactionsUiState.loadErrorRes != null && transactionsUiState.activePockets.isEmpty() ->
+                        TabScreenState.Error(stringResource(transactionsUiState.loadErrorRes!!))
+                    else -> TabScreenState.Content
+                }
                 TransactionsScreen(
+                    state = trxTabState,
+                    featuredCard = null,
+                    fallbackPrimaryPocket = homeUiState.primaryPocket,
+                    hideBalance = homeUiState.hideBalance,
+                    onToggleHideBalance = homeViewModel::toggleHideBalance,
                     onAddExpenseClick = {
                         transactionsViewModel.resetFormState()
                         navController.navigate(Routes.addTransaction(TransactionEntry.TYPE_EXPENSE))
@@ -597,6 +649,16 @@ fun AppNavGraph(
                     onOpenHistoryClick = {
                         navController.navigate(Routes.transactionHistory())
                     },
+                    onLinkProviderClick = {
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.POCKETS_LINK)
+                    },
+                    onSeeAllCardsClick = { navigateToBottomTab(Routes.CARDS) },
+                    onAddCardClick = { navigateToBottomTab(Routes.CARDS) },
+                    onOpenPocketClick = { pocketId ->
+                        navController.navigate(Routes.pocketDetail(pocketId))
+                    },
+                    onRetry = transactionsViewModel::startObserving,
                 )
             }
 

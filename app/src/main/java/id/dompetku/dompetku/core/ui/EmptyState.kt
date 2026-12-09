@@ -58,7 +58,9 @@ import id.dompetku.dompetku.core.theme.DompetkuRadii
 import id.dompetku.dompetku.core.theme.DompetkuTextStyles
 import id.dompetku.dompetku.core.theme.DompetkuTheme
 import id.dompetku.dompetku.core.theme.LocalReduceMotion
+import id.dompetku.dompetku.core.theme.pressScaleClickable
 import id.dompetku.dompetku.core.theme.softCardShadow
+import id.dompetku.dompetku.core.theme.subtleDotPattern
 
 /**
  * State tampilan baku untuk layar tab kosong di M0 maupun layar penuh di milestone berikutnya.
@@ -85,6 +87,8 @@ fun EmptyState(
             .softCardShadow(shape = DompetkuRadii.CardLarge)
             .clip(DompetkuRadii.CardLarge)
             .background(DompetkuColors.Surface)
+            .subtleDotPattern(columns = 6, rows = 4, alignEnd = true)
+            .subtleDotPattern(columns = 4, rows = 3, alignEnd = false)
             .padding(
                 horizontal = DompetkuDimens.SpaceXl,
                 vertical = DompetkuDimens.SpaceXxl,
@@ -345,6 +349,7 @@ fun ComingSoonBottomSheet(
     title: String,
     description: String,
     onDismiss: () -> Unit,
+    @DrawableRes iconRes: Int? = null,
     secondaryActionLabel: String? = null,
     onSecondaryAction: (() -> Unit)? = null,
 ) {
@@ -358,6 +363,7 @@ fun ComingSoonBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .subtleDotPattern(columns = 5, rows = 3, alignEnd = true)
                 .navigationBarsPadding()
                 .padding(
                     horizontal = DompetkuDimens.SpaceXl,
@@ -365,17 +371,57 @@ fun ComingSoonBottomSheet(
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .clip(DompetkuRadii.Pill)
-                    .background(DompetkuColors.BadgeComingSoonBg)
-                    .padding(horizontal = DompetkuDimens.SpaceMd, vertical = 6.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.badge_coming_soon),
-                    style = DompetkuTextStyles.PillLabel,
-                    color = DompetkuColors.BadgeComingSoonText,
-                )
+                Spacer(modifier = Modifier.size(36.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(DompetkuRadii.Pill)
+                        .background(DompetkuColors.BadgeComingSoonBg)
+                        .padding(horizontal = DompetkuDimens.SpaceMd, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.badge_coming_soon),
+                        style = DompetkuTextStyles.PillLabel,
+                        color = DompetkuColors.BadgeComingSoonText,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(DompetkuColors.SurfaceInput)
+                        .pressScaleClickable(
+                            pressedScale = 0.9f,
+                            onClick = onDismiss,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.action_cancel),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            if (iconRes != null) {
+                Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(DompetkuRadii.CardLarge)
+                        .background(DompetkuColors.AmberSurfaceSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(id = iconRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(36.dp),
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
             Text(

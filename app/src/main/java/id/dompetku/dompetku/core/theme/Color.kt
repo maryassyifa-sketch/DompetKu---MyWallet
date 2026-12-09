@@ -51,6 +51,25 @@ object DompetkuColors {
     val ExpenseContainer = Color(0xFFFDECEC)
 
     val CardDark = Color(0xFF1E1D1B)
+    val CardDarkEnd = Color(0xFF121110)
+    val CardDarkBorder = Color(0xFF3A3631)
+    val CardCreamStart = Color(0xFFFAF5EC)
+    val CardCreamEnd = Color(0xFFF1E6D6)
+    val CardYellowStart = Color(0xFFFFC542)
+    val CardYellowEnd = Color(0xFFF3970A)
+    val CardYellowBorder = Color(0xFFE58F08)
+
+    val HeroAmberStart = Color(0xFFFFB92E)
+    val HeroAmberEnd = Color(0xFFEC8400)
+    val BannerCreamStart = Color(0xFFFAF4E8)
+    val BannerCreamEnd = Color(0xFFFFECC4)
+    val BackgroundAmberTint = Color(0xFFFFDF9B)
+    val PatternAmber = Color(0xFFD98700)
+
+    val QuickActionBlueBg = Color(0xFFE8F6FA)
+    val QuickActionLinkAmber = Color(0xFFB86600)
+    val CardOwnerGray = Color(0xFF979797)
+
     val DisabledContainer = Color(0xFFEFEFEF)
     val DisabledContent = Color(0xFF9E9E9E)
 
