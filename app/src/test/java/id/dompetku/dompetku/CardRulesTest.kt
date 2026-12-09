@@ -10,6 +10,7 @@ import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.QueryDocumentSnapshot
 import com.google.firebase.firestore.QuerySnapshot
 import id.dompetku.dompetku.data.model.AppUser
 import id.dompetku.dompetku.data.model.CardItem
@@ -299,13 +300,52 @@ class CardRulesTest {
             }
         }
 
+        // 1. Sign-out race: stale PERMISSION_DENIED and stale snapshot arrive before AuthStateListener detaches.
         activeUser = null
         val staleError = mockk<FirebaseFirestoreException>()
         snapshotListenerSlot.captured.onEvent(null, staleError)
+
+        val staleDoc = mockk<QueryDocumentSnapshot> {
+            every { toObject(CardItem::class.java) } returns CardItem(id = "leaked_card", holderName = "Rahasia")
+        }
+        val staleSnap = mockk<QuerySnapshot> {
+            every { documents } returns listOf(staleDoc)
+        }
+        snapshotListenerSlot.captured.onEvent(staleSnap, null)
+
         authListenerSlot.captured.onAuthStateChanged(auth)
 
         assertNull("Stale PERMISSION_DENIED after sign-out must NOT close observeAll flow", streamError)
         assertEquals(listOf(emptyList<CardItem>()), emissions)
+
+        // 2. Account switch race: sign back in as uid_card_old, switch to uid_card_new, old listener delivers stale events.
+        val userOld = mockk<FirebaseUser> { every { uid } returns "uid_card_old" }
+        val userNew = mockk<FirebaseUser> { every { uid } returns "uid_card_new" }
+        val cardsColNew = mockk<CollectionReference> {
+            every { addSnapshotListener(any()) } returns registration
+        }
+        val userDocNew = mockk<DocumentReference> {
+            every { collection(CardRepository.COLLECTION_CARDS) } returns cardsColNew
+        }
+        every { usersCol.document("uid_card_new") } returns userDocNew
+
+        activeUser = userOld
+        authListenerSlot.captured.onAuthStateChanged(auth)
+        val oldListener = snapshotListenerSlot.captured
+
+        activeUser = userNew
+        oldListener.onEvent(staleSnap, null)
+        oldListener.onEvent(null, staleError)
+        assertNull("Stale error during account switch must NOT close observeAll flow", streamError)
+        assertEquals(listOf(emptyList<CardItem>()), emissions)
+
+        // 3. Active-user error (UID still matches) MUST still close the flow with error.
+        activeUser = userOld
+        authListenerSlot.captured.onAuthStateChanged(auth)
+        val activeError = mockk<FirebaseFirestoreException>()
+        snapshotListenerSlot.captured.onEvent(null, activeError)
+
+        assertEquals(activeError, streamError)
         job.cancel()
     }
 

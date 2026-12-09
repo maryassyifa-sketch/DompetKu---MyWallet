@@ -27,29 +27,32 @@ class UserRepository @Inject constructor(
      * Mengamati profil pengguna aktif (`users/{uid}`) secara real-time mengikuti sesi FirebaseAuth.
      */
     fun observeCurrentUser(): Flow<AppUser?> = callbackFlow {
+        val lock = Any()
         var snapshotRegistration: ListenerRegistration? = null
         var activeUid: String? = null
+        var hasAttached = false
 
-        fun attachForUser(firebaseUser: FirebaseUser?) {
+        fun attachForUser(firebaseUser: FirebaseUser?) = synchronized(lock) {
             val uid = firebaseUser?.uid
-            if (uid == activeUid && (uid == null || snapshotRegistration != null)) return
+            if (hasAttached && uid == activeUid && (uid == null || snapshotRegistration != null)) return@synchronized
+            hasAttached = true
             snapshotRegistration?.remove()
             snapshotRegistration = null
             activeUid = uid
 
             if (uid == null) {
                 trySend(null)
-                return
+                return@synchronized
             }
 
             snapshotRegistration = firestore.collection(COLLECTION_USERS)
                 .document(uid)
                 .addSnapshotListener { snapshot, error ->
+                    // Abaikan event/snapshot/PERMISSION_DENIED dari listener lama saat pengguna baru keluar / berganti sesi.
+                    if (firebaseAuth.currentUser?.uid != uid || synchronized(lock) { activeUid != uid }) {
+                        return@addSnapshotListener
+                    }
                     if (error != null) {
-                        // Abaikan PERMISSION_DENIED dari listener lama saat pengguna baru keluar / berganti sesi.
-                        if (firebaseAuth.currentUser?.uid != uid) {
-                            return@addSnapshotListener
-                        }
                         close(error)
                         return@addSnapshotListener
                     }
@@ -79,7 +82,11 @@ class UserRepository @Inject constructor(
 
         awaitClose {
             firebaseAuth.removeAuthStateListener(authListener)
-            snapshotRegistration?.remove()
+            synchronized(lock) {
+                snapshotRegistration?.remove()
+                snapshotRegistration = null
+                activeUid = null
+            }
         }
     }
     /**

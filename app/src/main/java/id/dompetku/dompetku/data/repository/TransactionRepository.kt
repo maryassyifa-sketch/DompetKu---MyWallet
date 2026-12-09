@@ -143,25 +143,28 @@ class TransactionRepository @Inject constructor(
      * (indeks tunggal otomatis Firestore). Listener otomatis mengikuti perubahan sesi Auth.
      */
     fun observeAll(): Flow<List<TransactionEntry>> = callbackFlow {
+        val lock = Any()
         var snapshotRegistration: ListenerRegistration? = null
         var activeUid: String? = null
+        var hasAttached = false
 
-        fun attachForUser(uid: String?) {
-            if (uid == activeUid && (uid == null || snapshotRegistration != null)) return
+        fun attachForUser(uid: String?) = synchronized(lock) {
+            if (hasAttached && uid == activeUid && (uid == null || snapshotRegistration != null)) return@synchronized
+            hasAttached = true
             snapshotRegistration?.remove()
             snapshotRegistration = null
             activeUid = uid
 
             if (uid == null) {
                 trySend(emptyList())
-                return
+                return@synchronized
             }
 
             snapshotRegistration = transactionsCollection(uid)
                 .orderBy(FIELD_OCCURRED_AT, Query.Direction.DESCENDING)
                 .addSnapshotListener { snapshot, error ->
-                    // Abaikan event/PERMISSION_DENIED dari listener lama saat pengguna keluar / ganti akun.
-                    if (firebaseAuth.currentUser?.uid != uid) {
+                    // Abaikan event/snapshot/PERMISSION_DENIED dari listener lama saat pengguna keluar / ganti akun.
+                    if (firebaseAuth.currentUser?.uid != uid || synchronized(lock) { activeUid != uid }) {
                         return@addSnapshotListener
                     }
                     if (error != null) {
@@ -183,7 +186,11 @@ class TransactionRepository @Inject constructor(
 
         awaitClose {
             firebaseAuth.removeAuthStateListener(authListener)
-            snapshotRegistration?.remove()
+            synchronized(lock) {
+                snapshotRegistration?.remove()
+                snapshotRegistration = null
+                activeUid = null
+            }
         }
     }
 

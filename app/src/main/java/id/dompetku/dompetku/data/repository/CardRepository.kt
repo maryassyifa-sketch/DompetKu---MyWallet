@@ -82,27 +82,30 @@ class CardRepository @Inject constructor(
      * Mengamati seluruh kartu tampilan pengguna secara real-time berurut terbaru terlebih dahulu.
      */
     fun observeAll(): Flow<List<CardItem>> = callbackFlow {
+        val lock = Any()
         var snapshotRegistration: ListenerRegistration? = null
         var activeUid: String? = null
+        var hasAttached = false
 
-        fun attachForUser(uid: String?) {
-            if (uid == activeUid && (uid == null || snapshotRegistration != null)) return
+        fun attachForUser(uid: String?) = synchronized(lock) {
+            if (hasAttached && uid == activeUid && (uid == null || snapshotRegistration != null)) return@synchronized
+            hasAttached = true
             snapshotRegistration?.remove()
             snapshotRegistration = null
             activeUid = uid
 
             if (uid == null) {
                 trySend(emptyList())
-                return
+                return@synchronized
             }
 
             snapshotRegistration = cardsCollection(uid)
                 .addSnapshotListener { snapshot, error ->
+                    // Abaikan event/snapshot/PERMISSION_DENIED dari listener lama saat pengguna keluar / ganti akun.
+                    if (firebaseAuth.currentUser?.uid != uid || synchronized(lock) { activeUid != uid }) {
+                        return@addSnapshotListener
+                    }
                     if (error != null) {
-                        // Abaikan PERMISSION_DENIED dari listener lama saat pengguna keluar / ganti akun.
-                        if (firebaseAuth.currentUser?.uid != uid) {
-                            return@addSnapshotListener
-                        }
                         close(error)
                         return@addSnapshotListener
                     }
@@ -125,7 +128,11 @@ class CardRepository @Inject constructor(
 
         awaitClose {
             firebaseAuth.removeAuthStateListener(authListener)
-            snapshotRegistration?.remove()
+            synchronized(lock) {
+                snapshotRegistration?.remove()
+                snapshotRegistration = null
+                activeUid = null
+            }
         }
     }
 

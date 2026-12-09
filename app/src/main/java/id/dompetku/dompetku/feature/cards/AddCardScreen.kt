@@ -100,7 +100,9 @@ fun AddCardScreen(
     onRetryLoad: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var holderName by rememberSaveable { mutableStateOf(uiState.defaultHolderName) }
+    var holderName by rememberSaveable {
+        mutableStateOf(uiState.defaultHolderName.take(CardItem.MAX_HOLDER_NAME_LENGTH))
+    }
     var hasAutoFilledName by rememberSaveable { mutableStateOf(uiState.defaultHolderName.isNotBlank()) }
     var selectedPocketId by rememberSaveable { mutableStateOf(uiState.primaryPocket?.id) }
     var last4Digits by rememberSaveable { mutableStateOf("") }
@@ -114,7 +116,7 @@ fun AddCardScreen(
     // Isi otomatis nama pemilik dari profil pengguna saat stream siap jika belum diisi pengguna
     LaunchedEffect(uiState.defaultHolderName) {
         if (!hasAutoFilledName && uiState.defaultHolderName.isNotBlank() && holderName.isBlank()) {
-            holderName = uiState.defaultHolderName
+            holderName = uiState.defaultHolderName.take(CardItem.MAX_HOLDER_NAME_LENGTH)
             hasAutoFilledName = true
         }
     }
@@ -241,6 +243,15 @@ fun AddCardScreen(
                         .padding(horizontal = DompetkuDimens.ScreenPaddingH),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    if (uiState.loadErrorRes != null) {
+                        ErrorBanner(
+                            message = stringResource(uiState.loadErrorRes),
+                            actionLabel = stringResource(R.string.action_retry),
+                            onActionClick = onRetryLoad,
+                            modifier = Modifier.padding(bottom = DompetkuDimens.SpaceSm),
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(DompetkuDimens.SpaceXs))
 
                     // 1. Pratinjau Langsung VirtualCard (real-time + miring 3D + pantulan ganti tema)
@@ -373,10 +384,8 @@ fun AddCardScreen(
                                     BasicTextField(
                                         value = holderName,
                                         onValueChange = { input ->
-                                            if (input.length <= CardItem.MAX_HOLDER_NAME_LENGTH) {
-                                                holderName = input
-                                                onClearError()
-                                            }
+                                            holderName = input.take(CardItem.MAX_HOLDER_NAME_LENGTH)
+                                            onClearError()
                                         },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(

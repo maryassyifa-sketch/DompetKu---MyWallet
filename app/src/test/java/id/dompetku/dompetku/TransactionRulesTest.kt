@@ -392,4 +392,67 @@ class TransactionRulesTest {
             Dispatchers.resetMain()
         }
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun transactionsViewModel_survivesCombinedSignOutPermissionDeniedRaceAcrossBothRepositories() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            var activeUser: FirebaseUser? = mockk { every { uid } returns "uid_trx_vm_a" }
+            val authListeners = mutableListOf<FirebaseAuth.AuthStateListener>()
+            val auth = mockk<FirebaseAuth>(relaxed = true) {
+                every { currentUser } answers { activeUser }
+                every { addAuthStateListener(any()) } answers {
+                    authListeners.add(firstArg())
+                }
+            }
+
+            val txSnapSlot = slot<EventListener<QuerySnapshot>>()
+            val pocketSnapSlot = slot<EventListener<QuerySnapshot>>()
+            val registration = mockk<ListenerRegistration>(relaxed = true)
+
+            val txQuery = mockk<Query> {
+                every { addSnapshotListener(capture(txSnapSlot)) } returns registration
+            }
+            val txCol = mockk<CollectionReference> {
+                every {
+                    orderBy(TransactionRepository.FIELD_OCCURRED_AT, Query.Direction.DESCENDING)
+                } returns txQuery
+            }
+            val pocketsCol = mockk<CollectionReference> {
+                every { addSnapshotListener(capture(pocketSnapSlot)) } returns registration
+            }
+            val userDoc = mockk<DocumentReference> {
+                every { collection(TransactionRepository.COLLECTION_TRANSACTIONS) } returns txCol
+                every { collection(UserRepository.COLLECTION_POCKETS) } returns pocketsCol
+            }
+            val usersCol = mockk<CollectionReference> {
+                every { document("uid_trx_vm_a") } returns userDoc
+            }
+            val firestore = mockk<FirebaseFirestore> {
+                every { collection(UserRepository.COLLECTION_USERS) } returns usersCol
+            }
+
+            val vm = TransactionsViewModel(
+                transactionRepository = TransactionRepository(auth, firestore),
+                pocketRepository = PocketRepository(auth, firestore),
+            )
+            advanceUntilIdle()
+
+            activeUser = null
+            val staleError = mockk<FirebaseFirestoreException>()
+            txSnapSlot.captured.onEvent(null, staleError)
+            pocketSnapSlot.captured.onEvent(null, staleError)
+            authListeners.toList().forEach { it.onAuthStateChanged(auth) }
+            advanceUntilIdle()
+
+            assertNull("Combined TransactionsViewModel must NOT enter error state on sign-out race", vm.uiState.value.loadErrorRes)
+            assertFalse(vm.uiState.value.isLoading)
+            assertEquals(emptyList<Pocket>(), vm.uiState.value.activePockets)
+            assertEquals(emptyList<TransactionEntry>(), vm.uiState.value.transactions)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }

@@ -190,15 +190,9 @@ fun TransactionsScreen(
                         if (loadErrorMessage != null) {
                             ErrorBanner(
                                 message = loadErrorMessage,
-                                modifier = Modifier
-                                    .padding(bottom = 12.dp)
-                                    .clip(DompetkuRadii.CardSmall)
-                                    .pressScaleClickable(
-                                        pressedScale = 0.98f,
-                                        role = Role.Button,
-                                        hapticFeedback = true,
-                                        onClick = onRetry,
-                                    ),
+                                actionLabel = stringResource(R.string.action_retry),
+                                onActionClick = onRetry,
+                                modifier = Modifier.padding(bottom = 12.dp),
                             )
                         }
 
@@ -522,15 +516,9 @@ private fun TransactionsCardSummaryBlock(
             if (cardsErrorMessage != null) {
                 ErrorBanner(
                     message = cardsErrorMessage,
-                    modifier = Modifier
-                        .padding(bottom = DompetkuDimens.SpaceSm)
-                        .clip(DompetkuRadii.CardSmall)
-                        .pressScaleClickable(
-                            pressedScale = 0.98f,
-                            role = Role.Button,
-                            hapticFeedback = true,
-                            onClick = onRetryCards,
-                        ),
+                    actionLabel = stringResource(R.string.action_retry),
+                    onActionClick = onRetryCards,
+                    modifier = Modifier.padding(bottom = DompetkuDimens.SpaceSm),
                 )
             }
             Row(
@@ -635,7 +623,18 @@ private fun TransactionsCardSummaryBlock(
             }
         }
 
-        if (activePocket != null) {
+        val showPocketPill = activePocket != null &&
+            (featuredCard != null || (!isCardsLoading && cardsErrorMessage == null))
+        if (isCardsLoading && featuredCard == null) {
+            Spacer(modifier = Modifier.height(18.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .clip(DompetkuRadii.Pill)
+                    .background(DompetkuColors.ShimmerBase),
+            )
+        } else if (showPocketPill) {
             Spacer(modifier = Modifier.height(18.dp))
             Row(
                 modifier = Modifier

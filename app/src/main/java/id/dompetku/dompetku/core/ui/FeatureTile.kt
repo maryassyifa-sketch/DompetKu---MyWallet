@@ -512,6 +512,8 @@ fun MoreFeaturesBottomSheet(
                     text = stringResource(R.string.more_features_title),
                     style = DompetkuTextStyles.PinTitle,
                     color = DompetkuColors.TextHeading,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Row(
@@ -528,7 +530,11 @@ fun MoreFeaturesBottomSheet(
                             .size(34.dp)
                             .clip(CircleShape)
                             .background(DompetkuColors.SurfaceInput)
-                            .pressScaleClickable(pressedScale = 0.9f, onClick = onDismiss),
+                            .pressScaleClickable(
+                                pressedScale = 0.9f,
+                                role = Role.Button,
+                                onClick = onDismiss,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
@@ -558,9 +564,10 @@ fun MoreFeaturesBottomSheet(
                         MoreFeatureSectionTitle(sectionTitle)
                         Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
                         if (gridMode) {
-                            items.chunked(4).forEachIndexed { rowIdx, rowItems ->
+                            val rows = items.chunked(4)
+                            rows.forEachIndexed { rowIdx, rowItems ->
                                 MoreFeatureGridRow(items = rowItems)
-                                if (rowIdx < items.chunked(4).lastIndex) {
+                                if (rowIdx < rows.lastIndex) {
                                     Spacer(modifier = Modifier.height(DompetkuDimens.SpaceXs))
                                 }
                             }

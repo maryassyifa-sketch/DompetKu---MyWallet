@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -65,12 +66,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -140,7 +147,7 @@ fun CardsScreen(
 ) {
     var showGuideSheet by remember { mutableStateOf(false) }
     var showHelpSheet by remember { mutableStateOf(false) }
-    var detailCard by remember { mutableStateOf<CardItem?>(null) }
+    var detailCardId by remember { mutableStateOf<String?>(null) }
     var cardToDelete by remember { mutableStateOf<CardItem?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -170,7 +177,11 @@ fun CardsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = DompetkuDimens.ScreenPaddingH, vertical = 4.dp),
                 ) {
-                    ErrorBanner(message = stringResource(errRes))
+                    ErrorBanner(
+                        message = stringResource(errRes),
+                        actionLabel = stringResource(R.string.action_understood),
+                        onActionClick = onClearActionError,
+                    )
                 }
             }
 
@@ -182,13 +193,8 @@ fun CardsScreen(
                 ) {
                     ErrorBanner(
                         message = stringResource(uiState.loadErrorRes),
-                        modifier = Modifier
-                            .clip(DompetkuRadii.CardSmall)
-                            .pressScaleClickable(
-                                pressedScale = 0.98f,
-                                role = Role.Button,
-                                onClick = onRetry,
-                            ),
+                        actionLabel = stringResource(R.string.action_retry),
+                        onActionClick = onRetry,
                     )
                 }
             }
@@ -247,12 +253,12 @@ fun CardsScreen(
 
                     HorizontalPager(
                         state = pagerState,
-                        key = { page -> uiState.cards[page].id },
+                        key = { page -> uiState.cards.getOrNull(page)?.id ?: page },
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = pagerHorizontalPadding),
                         pageSpacing = if (hasMultipleCards) 12.dp else 0.dp,
                     ) { page ->
-                        val card = uiState.cards[page]
+                        val card = uiState.cards.getOrNull(page) ?: return@HorizontalPager
                         val linkedPocket = uiState.pocketFor(card)
 
                         CardShowcasePage(
@@ -270,7 +276,7 @@ fun CardsScreen(
                             onToggleHideBalance = onToggleHideBalance,
                             onCardClick = {
                                 onClearActionError()
-                                detailCard = card
+                                detailCardId = card.id
                             },
                             onPocketClick = {
                                 if (linkedPocket != null) {
@@ -352,22 +358,23 @@ fun CardsScreen(
         )
     }
 
-    // Bottom Sheet Detail Kartu (saat kartu diketuk)
-    detailCard?.let { card ->
+    // Bottom Sheet Detail Kartu (saat kartu diketuk — selalu baca data kartu terbaru dari uiState)
+    val activeDetailCard = detailCardId?.let { id -> uiState.cards.firstOrNull { it.id == id } }
+    activeDetailCard?.let { card ->
         val linkedPocket = uiState.pocketFor(card)
         CardDetailBottomSheet(
             card = card,
             linkedPocket = linkedPocket,
             isDeleting = uiState.isDeletingCardId == card.id,
-            onDismiss = { detailCard = null },
+            onDismiss = { detailCardId = null },
             onOpenPocketClick = {
-                detailCard = null
+                detailCardId = null
                 if (linkedPocket != null) {
                     onOpenPocketClick(linkedPocket.id)
                 }
             },
             onRequestDelete = {
-                detailCard = null
+                detailCardId = null
                 cardToDelete = card
             },
         )
@@ -596,10 +603,10 @@ private fun CardShowcasePage(
         val alignedStart = ((maxWidth - cardWidth) / 2f).coerceAtLeast(
             if (isCarouselPage) 6.dp else DompetkuDimens.ScreenPaddingH,
         )
-        val bottomRowStart = if (isCompactWidth && !isCarouselPage) {
-            (alignedStart - 16.dp).coerceAtLeast(DompetkuDimens.ScreenPaddingH)
-        } else {
-            alignedStart
+        val bottomRowStart = when {
+            isCompactWidth && isCarouselPage -> 6.dp
+            isCompactWidth -> (alignedStart - 16.dp).coerceAtLeast(DompetkuDimens.ScreenPaddingH)
+            else -> alignedStart
         }
 
         Column(
@@ -695,7 +702,7 @@ private fun CardShowcasePage(
                         amount = linkedPocket?.balance ?: 0L,
                         hidden = hideBalance,
                         style = DompetkuTextStyles.PocketBalance.copy(
-                            fontSize = if (isCompactWidth) 13.5.sp else 14.5.sp,
+                            fontSize = if (isCompactWidth) 12.5.sp else 14.5.sp,
                         ),
                         color = DompetkuColors.TextHeading,
                         showEyeToggle = true,
@@ -815,30 +822,31 @@ fun VirtualCard(
         }
     }
 
-    // Animasi miring ringan interaktif 3D + kembali dengan pegas (tanpa race condition antar frame)
+    // Animasi miring ringan interaktif 3D + kembali dengan pegas (satu job tunggal agar snap/return tidak pernah balapan)
     val tiltRotX = remember { Animatable(0f) }
     val tiltRotY = remember { Animatable(0f) }
     val tapScale = remember { Animatable(1f) }
     val sheenProgress = remember { Animatable(-0.6f) }
-    var springReturnJob by remember { mutableStateOf<Job?>(null) }
+    var tiltJob by remember { mutableStateOf<Job?>(null) }
 
     LaunchedEffect(interactiveTilt, tiltMode, reduceMotion) {
-        springReturnJob?.cancel()
+        tiltJob?.cancel()
+        tiltJob = null
         tiltRotX.snapTo(0f)
         tiltRotY.snapTo(0f)
     }
 
     fun snapTilt(nextX: Float, nextY: Float) {
-        springReturnJob?.cancel()
-        scope.launch {
+        tiltJob?.cancel()
+        tiltJob = scope.launch {
             tiltRotX.snapTo(nextX)
             tiltRotY.snapTo(nextY)
         }
     }
 
     fun springTiltBack() {
-        springReturnJob?.cancel()
-        springReturnJob = scope.launch {
+        tiltJob?.cancel()
+        tiltJob = scope.launch {
             val returnSpring = spring<Float>(
                 dampingRatio = Spring.DampingRatioMediumBouncy,
                 stiffness = Spring.StiffnessMediumLow,
@@ -855,7 +863,7 @@ fun VirtualCard(
                 var accY = 0f
                 detectDragGestures(
                     onDragStart = {
-                        springReturnJob?.cancel()
+                        tiltJob?.cancel()
                         accX = tiltRotX.value
                         accY = tiltRotY.value
                     },
@@ -875,7 +883,7 @@ fun VirtualCard(
                 var accY = 0f
                 detectVerticalDragGestures(
                     onDragStart = {
-                        springReturnJob?.cancel()
+                        tiltJob?.cancel()
                         accX = tiltRotX.value
                         accY = tiltRotY.value
                     },
@@ -895,7 +903,7 @@ fun VirtualCard(
                 var accY = 0f
                 detectHorizontalDragGestures(
                     onDragStart = {
-                        springReturnJob?.cancel()
+                        tiltJob?.cancel()
                         accX = tiltRotX.value
                         accY = tiltRotY.value
                     },
@@ -945,13 +953,30 @@ fun VirtualCard(
 
     val cardClickLabel = stringResource(R.string.cards_detail_title)
     val accessibilityModifier = if (onClick != null) {
-        Modifier.semantics(mergeDescendants = true) {
-            role = Role.Button
-            onClick(label = cardClickLabel) {
-                latestOnClick?.invoke()
-                true
+        Modifier
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                onClick(label = cardClickLabel) {
+                    latestOnClick?.invoke()
+                    true
+                }
             }
-        }
+            .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyUp &&
+                    (
+                        event.key == Key.Enter ||
+                            event.key == Key.NumPadEnter ||
+                            event.key == Key.Spacebar ||
+                            event.key == Key.DirectionCenter
+                        )
+                ) {
+                    latestOnClick?.invoke()
+                    true
+                } else {
+                    false
+                }
+            }
+            .focusable()
     } else {
         Modifier
     }
@@ -1094,7 +1119,9 @@ fun VirtualCard(
                     color = wordmarkColor,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.verticalRotatedWordmark(),
+                    modifier = Modifier
+                        .clearAndSetSemantics {}
+                        .verticalRotatedWordmark(),
                 )
                 Spacer(modifier = Modifier.height(if (isCompactCard) 6.dp else 10.dp))
                 Row(

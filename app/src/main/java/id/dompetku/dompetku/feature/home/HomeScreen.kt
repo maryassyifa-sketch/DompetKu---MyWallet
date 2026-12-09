@@ -193,13 +193,8 @@ fun HomeScreen(
                         if (uiState.loadErrorRes != null) {
                             ErrorBanner(
                                 message = stringResource(uiState.loadErrorRes),
-                                modifier = Modifier
-                                    .clip(DompetkuRadii.CardSmall)
-                                    .pressScaleClickable(
-                                        pressedScale = 0.98f,
-                                        role = Role.Button,
-                                        onClick = onRetry,
-                                    ),
+                                actionLabel = stringResource(R.string.action_retry),
+                                onActionClick = onRetry,
                             )
                         }
 
@@ -659,26 +654,19 @@ fun BalanceHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_see_all_pockets),
-                        style = DompetkuTextStyles.PillLabel.copy(fontSize = 13.5.sp),
-                        color = DompetkuColors.OnPrimaryDark,
-                    )
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_chevron_right),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(DompetkuColors.OnPrimaryDark),
-                        modifier = Modifier.size(15.dp),
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.home_see_all_pockets),
+                    style = DompetkuTextStyles.PillLabel.copy(fontSize = 13.5.sp),
+                    color = DompetkuColors.OnPrimaryDark,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Image(
                     painter = painterResource(id = R.drawable.ic_chevron_right),
                     contentDescription = null,
-                    colorFilter = ColorFilter.tint(DompetkuColors.OnPrimaryDark.copy(alpha = 0.72f)),
+                    colorFilter = ColorFilter.tint(DompetkuColors.OnPrimaryDark.copy(alpha = 0.78f)),
                     modifier = Modifier.size(16.dp),
                 )
             }

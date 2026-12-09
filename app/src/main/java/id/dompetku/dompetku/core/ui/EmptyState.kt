@@ -51,6 +51,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -176,12 +177,27 @@ fun ErrorStateCard(
 fun ErrorBanner(
     message: String,
     modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onActionClick: (() -> Unit)? = null,
 ) {
+    val isActionable = onActionClick != null
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(DompetkuRadii.CardSmall)
             .background(DompetkuColors.ExpenseContainer)
+            .then(
+                if (isActionable) {
+                    Modifier.pressScaleClickable(
+                        pressedScale = 0.98f,
+                        role = Role.Button,
+                        hapticFeedback = true,
+                        onClick = onActionClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .padding(
                 horizontal = DompetkuDimens.SpaceMd,
                 vertical = DompetkuDimens.SpaceSm,
@@ -198,7 +214,26 @@ fun ErrorBanner(
             text = message,
             style = DompetkuTextStyles.PocketSubtitle,
             color = DompetkuColors.Expense,
+            modifier = Modifier.weight(1f),
         )
+        if (!actionLabel.isNullOrBlank() && isActionable) {
+            Spacer(modifier = Modifier.width(DompetkuDimens.SpaceXs))
+            Box(
+                modifier = Modifier
+                    .clip(DompetkuRadii.Pill)
+                    .background(DompetkuColors.Surface)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = DompetkuTextStyles.TileLabel,
+                    color = DompetkuColors.Expense,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
     }
 }
 
@@ -542,6 +577,9 @@ fun ActionSuccessSheet(
                                 style = DompetkuTextStyles.PocketBalance,
                                 color = DompetkuColors.TextPrimary,
                                 textAlign = TextAlign.End,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                         }
                     }

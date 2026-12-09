@@ -14,8 +14,10 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QueryDocumentSnapshot
 import com.google.firebase.firestore.QuerySnapshot
 import id.dompetku.dompetku.data.model.AppUser
+import id.dompetku.dompetku.data.model.CardItem
 import id.dompetku.dompetku.data.model.Pocket
 import id.dompetku.dompetku.data.model.TransactionEntry
+import id.dompetku.dompetku.data.repository.CardRepository
 import id.dompetku.dompetku.data.repository.PocketRepository
 import id.dompetku.dompetku.data.repository.TransactionRepository
 import id.dompetku.dompetku.data.repository.UserRepository
@@ -205,15 +207,47 @@ class HomeSummaryTest {
             }
         }
 
-        // Simulate sign-out race: currentUser becomes null BEFORE AuthStateListener detaches,
-        // and Firestore delivers PERMISSION_DENIED on the old listener.
+        // 1. Simulate sign-out race: currentUser becomes null BEFORE AuthStateListener detaches,
+        // and Firestore delivers both PERMISSION_DENIED and a stale snapshot on the old listener.
         activeUser = null
         val staleError = mockk<FirebaseFirestoreException>()
         snapshotListenerSlot.captured.onEvent(null, staleError)
+
+        val staleSnap = mockk<DocumentSnapshot> {
+            every { toObject(AppUser::class.java) } returns AppUser(displayName = "Bocor Akun Lama")
+        }
+        snapshotListenerSlot.captured.onEvent(staleSnap, null)
+
         authListenerSlot.captured.onAuthStateChanged(auth)
 
         assertNull("Stale listener error after sign-out must NOT kill callbackFlow", streamError)
         assertEquals(listOf<AppUser?>(null), emitted)
+
+        // 2. Account switch race: sign back in as uid_a, switch to uid_b, old listener delivers stale snapshot & error.
+        val userA = mockk<FirebaseUser> { every { uid } returns "uid_a" }
+        val userB = mockk<FirebaseUser> { every { uid } returns "uid_b" }
+        val docRefB = mockk<DocumentReference> {
+            every { addSnapshotListener(any()) } returns registration
+        }
+        every { usersCol.document("uid_b") } returns docRefB
+
+        activeUser = userA
+        authListenerSlot.captured.onAuthStateChanged(auth)
+        val oldListenerA = snapshotListenerSlot.captured
+
+        activeUser = userB
+        oldListenerA.onEvent(staleSnap, null)
+        oldListenerA.onEvent(null, staleError)
+        assertNull("Stale error during account switch must NOT kill callbackFlow", streamError)
+        assertEquals(listOf<AppUser?>(null), emitted)
+
+        // 3. Active-user error (UID still matches) MUST still close the flow with error.
+        activeUser = userA
+        authListenerSlot.captured.onAuthStateChanged(auth)
+        val activeError = mockk<FirebaseFirestoreException>()
+        snapshotListenerSlot.captured.onEvent(null, activeError)
+
+        assertEquals(activeError, streamError)
         job.cancel()
     }
 
@@ -359,5 +393,44 @@ class HomeSummaryTest {
         assertTrue(vm.uiState.value.activePockets.isEmpty())
         assertTrue(vm.uiState.value.recentTransactions.isEmpty())
         assertNull(vm.uiState.value.user)
+    }
+
+    @Test
+    fun allRepositories_emitEmptyImmediatelyWhenStartedWhileSignedOut() = runTest {
+        val auth = mockk<FirebaseAuth>(relaxed = true) {
+            every { currentUser } returns null
+        }
+        val firestore = mockk<FirebaseFirestore>(relaxed = true)
+
+        val userEmissions = mutableListOf<AppUser?>()
+        val pocketEmissions = mutableListOf<List<Pocket>>()
+        val txEmissions = mutableListOf<List<TransactionEntry>>()
+        val cardEmissions = mutableListOf<List<CardItem>>()
+
+        val userRepo = UserRepository(auth, firestore)
+        val pocketRepo = PocketRepository(auth, firestore)
+        val txRepo = TransactionRepository(auth, firestore)
+        val cardRepo = CardRepository(auth, firestore)
+
+        val j1 = launch(UnconfinedTestDispatcher(testScheduler)) { userRepo.observeCurrentUser().collect { userEmissions.add(it) } }
+        val j2 = launch(UnconfinedTestDispatcher(testScheduler)) { pocketRepo.observeAllRaw().collect { pocketEmissions.add(it) } }
+        val j3 = launch(UnconfinedTestDispatcher(testScheduler)) { txRepo.observeAll().collect { txEmissions.add(it) } }
+        val j4 = launch(UnconfinedTestDispatcher(testScheduler)) { cardRepo.observeAll().collect { cardEmissions.add(it) } }
+
+        assertEquals(listOf<AppUser?>(null), userEmissions)
+        assertEquals(listOf(emptyList<Pocket>()), pocketEmissions)
+        assertEquals(listOf(emptyList<TransactionEntry>()), txEmissions)
+        assertEquals(listOf(emptyList<CardItem>()), cardEmissions)
+
+        // HomeViewModel started while signed out must settle isLoading = false instead of hanging forever.
+        val vm = HomeViewModel(userRepo, pocketRepo, txRepo)
+        advanceUntilIdle()
+        assertFalse("HomeViewModel must not hang in loading when signed out", vm.uiState.value.isLoading)
+        assertNull(vm.uiState.value.loadErrorRes)
+
+        j1.cancel()
+        j2.cancel()
+        j3.cancel()
+        j4.cancel()
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,6 +49,20 @@ import id.dompetku.dompetku.core.util.RupiahFormat
 import kotlin.math.roundToLong
 
 /**
+ * Aturan interpolasi saldo `Long` murni tanpa kehilangan presisi `Float` 24-bit
+ * untuk nominal Rupiah besar (> Rp16.777.216), mematuhi ARSITEKTUR.md K6.
+ */
+object HideBalanceRules {
+    fun interpolateAmount(from: Long, to: Long, fraction: Float): Long {
+        val clamped = fraction.coerceIn(0f, 1f)
+        if (clamped <= 0f) return from
+        if (clamped >= 1f) return to
+        val delta = to.toDouble() - from.toDouble()
+        return (from.toDouble() + delta * clamped.toDouble()).roundToLong()
+    }
+}
+
+/**
  * Menampilkan nominal Rupiah dengan animasi menghitung naik/turun saat saldo berubah
  * serta transisi halus saat disembunyikan/ditampilkan via ikon mata (ARSITEKTUR.md bagian 5).
  */
@@ -64,28 +79,49 @@ fun HideBalanceText(
     animateFromZeroOnFirstLoad: Boolean = true,
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val animatedFloat = remember {
-        Animatable(if (animateFromZeroOnFirstLoad && !reduceMotion && amount > 0L) 0f else amount.toFloat())
+    var fromAmount by remember {
+        mutableLongStateOf(if (animateFromZeroOnFirstLoad && !reduceMotion && amount > 0L) 0L else amount)
+    }
+    var targetAmount by remember { mutableLongStateOf(amount) }
+    val progress = remember {
+        Animatable(if (animateFromZeroOnFirstLoad && !reduceMotion && amount > 0L) 0f else 1f)
     }
     var hasInitialized by remember { mutableStateOf(false) }
 
     LaunchedEffect(amount, reduceMotion) {
-        val target = amount.toFloat()
         if (reduceMotion || (!animateFromZeroOnFirstLoad && !hasInitialized)) {
-            animatedFloat.snapTo(target)
+            fromAmount = amount
+            targetAmount = amount
+            progress.snapTo(1f)
         } else {
-            animatedFloat.animateTo(
-                targetValue = target,
-                animationSpec = tween(
-                    durationMillis = 560,
-                    easing = FastOutSlowInEasing,
-                ),
-            )
+            val currentDisplayed = if (!hasInitialized && animateFromZeroOnFirstLoad && amount > 0L) {
+                0L
+            } else {
+                HideBalanceRules.interpolateAmount(fromAmount, targetAmount, progress.value)
+            }
+            fromAmount = currentDisplayed
+            targetAmount = amount
+            if (currentDisplayed == amount) {
+                progress.snapTo(1f)
+            } else {
+                progress.snapTo(0f)
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 560,
+                        easing = FastOutSlowInEasing,
+                    ),
+                )
+            }
         }
         hasInitialized = true
     }
 
-    val displayedAmount = animatedFloat.value.roundToLong()
+    val displayedAmount = if (reduceMotion) {
+        amount
+    } else {
+        HideBalanceRules.interpolateAmount(fromAmount, targetAmount, progress.value)
+    }
     val formattedText = RupiahFormat.format(displayedAmount)
     val maskedText = stringResource(R.string.balance_masked)
 

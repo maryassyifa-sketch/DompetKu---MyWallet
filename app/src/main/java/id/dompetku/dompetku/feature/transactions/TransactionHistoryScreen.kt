@@ -553,7 +553,11 @@ fun TransactionDetailBottomSheet(
                         .size(34.dp)
                         .clip(CircleShape)
                         .background(DompetkuColors.SurfaceInput)
-                        .pressScaleClickable(pressedScale = 0.9f, onClick = onDismiss),
+                        .pressScaleClickable(
+                            pressedScale = 0.9f,
+                            role = Role.Button,
+                            onClick = onDismiss,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
@@ -732,7 +736,11 @@ fun TransactionDetailBottomSheet(
                         style = DompetkuTextStyles.InputBody,
                         color = DompetkuColors.TextSecondary,
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(modifier = Modifier.width(DompetkuDimens.SpaceSm))
+                    Row(
+                        modifier = Modifier.weight(1f, fill = false),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Box(
                             modifier = Modifier
                                 .size(30.dp)
@@ -757,6 +765,8 @@ fun TransactionDetailBottomSheet(
                             text = stringResource(category.labelRes),
                             style = DompetkuTextStyles.CardHeader,
                             color = DompetkuColors.TextHeading,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
