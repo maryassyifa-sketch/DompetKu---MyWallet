@@ -1,46 +1,1351 @@
 package id.dompetku.dompetku.feature.cards
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import id.dompetku.dompetku.R
 import id.dompetku.dompetku.core.theme.DompetkuColors
+import id.dompetku.dompetku.core.theme.DompetkuDimens
+import id.dompetku.dompetku.core.theme.DompetkuRadii
+import id.dompetku.dompetku.core.theme.DompetkuTextStyles
 import id.dompetku.dompetku.core.theme.DompetkuTheme
-import id.dompetku.dompetku.core.theme.amberHeaderGlow
-import id.dompetku.dompetku.core.ui.PlaceholderTabScreen
-import id.dompetku.dompetku.core.ui.TabScreenState
+import id.dompetku.dompetku.core.theme.LocalReduceMotion
+import id.dompetku.dompetku.core.theme.PlusJakartaSans
+import id.dompetku.dompetku.core.theme.StaggeredEntrance
+import id.dompetku.dompetku.core.theme.dompetkuAmbientBackground
+import id.dompetku.dompetku.core.theme.pressScaleClickable
+import id.dompetku.dompetku.core.theme.softCardShadow
+import id.dompetku.dompetku.core.theme.subtleCardShadow
+import id.dompetku.dompetku.core.theme.subtleDotPattern
+import id.dompetku.dompetku.core.theme.verticalRotatedWordmark
+import id.dompetku.dompetku.core.ui.EmptyState
+import id.dompetku.dompetku.core.ui.ErrorBanner
+import id.dompetku.dompetku.core.ui.ErrorStateCard
+import id.dompetku.dompetku.core.ui.HideBalanceText
+import id.dompetku.dompetku.core.ui.LoadingStateSkeleton
+import id.dompetku.dompetku.core.ui.PrimaryButton
+import id.dompetku.dompetku.core.ui.SecondaryPillButton
+import id.dompetku.dompetku.core.util.RupiahFormat
+import id.dompetku.dompetku.data.model.CardItem
+import id.dompetku.dompetku.data.model.Pocket
+import id.dompetku.dompetku.data.repository.CardRules
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
+/**
+ * Layar Tab 4: Kartu sesuai referensi Kartu.jpeg & ARSITEKTUR.md bagian 5 (M7):
+ * - Header "Kartu" + pil amber "Panduan" + tombol "?" bantuan + tombol "+" tambah kartu.
+ * - Kartu vertikal bertema cream / yellow / dark dengan nama pemilik dan wordmark Dompetku
+ *   (tanpa logo Jago atau Visa), masuk dengan skala & rotasi kecil, bisa dimiringkan ringan
+ *   dengan geser lalu kembali dengan pegas, serta efek kilau saat diketuk.
+ * - Baris dompet terhubung + saldo (HideBalanceText) di bawah kartu.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CardsScreen(
+    uiState: CardsUiState,
+    onToggleHideBalance: () -> Unit,
+    onAddCardClick: () -> Unit,
+    onOpenPocketClick: (String) -> Unit,
+    onDeleteCard: (String, () -> Unit) -> Unit,
+    onClearActionError: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    state: TabScreenState = TabScreenState.Empty,
-    onRetry: () -> Unit = {},
 ) {
-    PlaceholderTabScreen(
-        title = stringResource(R.string.title_cards),
-        emptyTitle = stringResource(R.string.empty_cards_title),
-        emptySubtitle = stringResource(R.string.empty_cards_subtitle),
-        modifier = modifier,
-        state = state,
-        onRetry = onRetry,
+    var showGuideSheet by remember { mutableStateOf(false) }
+    var showHelpSheet by remember { mutableStateOf(false) }
+    var detailCard by remember { mutableStateOf<CardItem?>(null) }
+    var cardToDelete by remember { mutableStateOf<CardItem?>(null) }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isCompactWidth = maxWidth < 348.dp
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            // 1. Header "Kartu" + pil "Panduan" + "?" + "+" (Kartu.jpeg)
+            CardsHeaderBar(
+                isCompactWidth = isCompactWidth,
+                onGuideClick = { showGuideSheet = true },
+                onHelpClick = { showHelpSheet = true },
+                onAddClick = onAddCardClick,
+            )
+
+            uiState.actionErrorRes?.let { errRes ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = DompetkuDimens.ScreenPaddingH, vertical = 4.dp),
+                ) {
+                    ErrorBanner(message = stringResource(errRes))
+                }
+            }
+
+            when {
+                uiState.isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DompetkuDimens.ScreenPaddingH, vertical = DompetkuDimens.SpaceMd),
+                    ) {
+                        LoadingStateSkeleton()
+                    }
+                }
+
+                uiState.loadErrorRes != null && uiState.cards.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DompetkuDimens.ScreenPaddingH, vertical = DompetkuDimens.SpaceMd),
+                    ) {
+                        ErrorStateCard(
+                            message = stringResource(uiState.loadErrorRes),
+                            onRetry = onRetry,
+                        )
+                    }
+                }
+
+                uiState.cards.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DompetkuDimens.ScreenPaddingH, vertical = DompetkuDimens.SpaceXl),
+                    ) {
+                        EmptyState(
+                            title = stringResource(R.string.cards_empty_title),
+                            subtitle = stringResource(R.string.cards_empty_subtitle),
+                            iconRes = R.drawable.ic_feature_credit_card,
+                            actionLabel = stringResource(R.string.cards_empty_cta),
+                            onActionClick = onAddCardClick,
+                        )
+                    }
+                }
+
+                else -> {
+                    Spacer(modifier = Modifier.height(if (isCompactWidth) 26.dp else 44.dp))
+
+                    val pagerState = rememberPagerState(pageCount = { uiState.cards.size })
+                    val hasMultipleCards = uiState.cards.size > 1
+                    val reduceMotion = LocalReduceMotion.current
+
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = if (hasMultipleCards) 36.dp else 0.dp),
+                        pageSpacing = if (hasMultipleCards) 16.dp else 0.dp,
+                    ) { page ->
+                        val card = uiState.cards[page]
+                        val linkedPocket = uiState.pocketFor(card)
+                        val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                            .coerceIn(-1f, 1f)
+                        val absOffset = abs(pageOffset)
+
+                        CardShowcasePage(
+                            card = card,
+                            linkedPocket = linkedPocket,
+                            hideBalance = uiState.hideBalance,
+                            enableFreeHorizontalTilt = !hasMultipleCards,
+                            pagerRotationY = if (reduceMotion || !hasMultipleCards) 0f else pageOffset * -9f,
+                            pagerScale = if (reduceMotion || !hasMultipleCards) 1f else 1f - (absOffset * 0.065f),
+                            pagerAlpha = if (reduceMotion || !hasMultipleCards) 1f else 1f - (absOffset * 0.22f),
+                            onToggleHideBalance = onToggleHideBalance,
+                            onCardClick = {
+                                onClearActionError()
+                                detailCard = card
+                            },
+                            onPocketClick = {
+                                if (linkedPocket != null) {
+                                    onOpenPocketClick(linkedPocket.id)
+                                }
+                            },
+                        )
+                    }
+
+                    // Indikator halaman (saat lebih dari 1 kartu)
+                    if (hasMultipleCards) {
+                        Spacer(modifier = Modifier.height(22.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            repeat(uiState.cards.size) { idx ->
+                                val selected = pagerState.currentPage == idx
+                                val dotWidth by animateDpAsState(
+                                    targetValue = if (selected) 22.dp else 7.dp,
+                                    animationSpec = tween(durationMillis = if (reduceMotion) 0 else 220),
+                                    label = "card_pager_dot_$idx",
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .padding(horizontal = 3.dp)
+                                        .size(width = dotWidth, height = 7.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (selected) DompetkuColors.Primary else DompetkuColors.IconInactiveFill,
+                                        ),
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    // Petunjuk gestur halus
+                    Text(
+                        text = stringResource(R.string.cards_tilt_hint),
+                        style = DompetkuTextStyles.PocketSubtitle.copy(fontSize = 11.5.sp),
+                        color = DompetkuColors.TextSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DompetkuDimens.SpaceLg),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(DompetkuDimens.SectionGap))
+        }
+    }
+
+    // Bottom Sheet "Panduan"
+    if (showGuideSheet) {
+        CardsGuideBottomSheet(
+            onDismiss = { showGuideSheet = false },
+            onAddCardClick = {
+                showGuideSheet = false
+                onAddCardClick()
+            },
+        )
+    }
+
+    // Bottom Sheet "?" (Bantuan)
+    if (showHelpSheet) {
+        CardsHelpBottomSheet(
+            onDismiss = { showHelpSheet = false },
+        )
+    }
+
+    // Bottom Sheet Detail Kartu (saat kartu diketuk)
+    detailCard?.let { card ->
+        val linkedPocket = uiState.pocketFor(card)
+        CardDetailBottomSheet(
+            card = card,
+            linkedPocket = linkedPocket,
+            isDeleting = uiState.isDeletingCardId == card.id,
+            onDismiss = { detailCard = null },
+            onOpenPocketClick = {
+                detailCard = null
+                if (linkedPocket != null) {
+                    onOpenPocketClick(linkedPocket.id)
+                }
+            },
+            onRequestDelete = {
+                detailCard = null
+                cardToDelete = card
+            },
+        )
+    }
+
+    // Dialog Konfirmasi Hapus Kartu
+    cardToDelete?.let { card ->
+        AlertDialog(
+            onDismissRequest = { cardToDelete = null },
+            containerColor = DompetkuColors.Surface,
+            title = {
+                Text(
+                    text = stringResource(R.string.cards_delete_dialog_title),
+                    style = DompetkuTextStyles.SectionTitle,
+                    color = DompetkuColors.TextHeading,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.cards_delete_dialog_body, card.holderName),
+                    style = DompetkuTextStyles.InputBody,
+                    color = DompetkuColors.TextMuted,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val id = card.id
+                        cardToDelete = null
+                        onDeleteCard(id) {}
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.cards_delete_confirm),
+                        style = DompetkuTextStyles.PillLabel,
+                        color = DompetkuColors.Expense,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { cardToDelete = null }) {
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        style = DompetkuTextStyles.PillLabel,
+                        color = DompetkuColors.TextMuted,
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun CardsHeaderBar(
+    isCompactWidth: Boolean,
+    onGuideClick: () -> Unit,
+    onHelpClick: () -> Unit,
+    onAddClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(
+                start = DompetkuDimens.ScreenPaddingH,
+                end = DompetkuDimens.ScreenPaddingH,
+                top = DompetkuDimens.HeaderTitleTopOffset,
+                bottom = DompetkuDimens.HeaderTitleBottomGap,
+            ),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.title_cards),
+            style = DompetkuTextStyles.ScreenTitle.copy(
+                fontSize = if (isCompactWidth) 28.sp else 32.sp,
+            ),
+            color = DompetkuColors.TextHeading,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (isCompactWidth) 4.dp else 8.dp),
+        ) {
+            // Pil "Panduan" (menggantikan "Cek Promo" pada Kartu.jpeg)
+            Box(
+                modifier = Modifier
+                    .heightIn(min = if (isCompactWidth) 30.dp else 32.dp)
+                    .clip(DompetkuRadii.Pill)
+                    .background(DompetkuColors.Primary)
+                    .pressScaleClickable(
+                        pressedScale = 0.94f,
+                        role = Role.Button,
+                        hapticFeedback = true,
+                        onClick = onGuideClick,
+                    )
+                    .padding(
+                        horizontal = if (isCompactWidth) 12.dp else 18.dp,
+                        vertical = 6.dp,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.cards_btn_guide),
+                    style = DompetkuTextStyles.ActionLink.copy(
+                        fontSize = if (isCompactWidth) 12.5.sp else 14.sp,
+                    ),
+                    color = DompetkuColors.OnPrimaryDark,
+                    maxLines = 1,
+                )
+            }
+
+            // Tombol "?" bantuan
+            Box(
+                modifier = Modifier
+                    .size(if (isCompactWidth) 36.dp else 40.dp)
+                    .clip(CircleShape)
+                    .pressScaleClickable(
+                        pressedScale = 0.9f,
+                        role = Role.Button,
+                        hapticFeedback = true,
+                        onClick = onHelpClick,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(if (isCompactWidth) 24.dp else 26.dp)
+                        .clip(CircleShape)
+                        .background(DompetkuColors.Primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "?",
+                        style = DompetkuTextStyles.ActionLink.copy(fontSize = 14.sp),
+                        color = DompetkuColors.OnPrimaryDark,
+                    )
+                }
+            }
+
+            // Tombol "+" tambah kartu
+            Box(
+                modifier = Modifier
+                    .size(if (isCompactWidth) 36.dp else 40.dp)
+                    .clip(CircleShape)
+                    .pressScaleClickable(
+                        pressedScale = 0.9f,
+                        role = Role.Button,
+                        hapticFeedback = true,
+                        onClick = onAddClick,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_plus),
+                    contentDescription = stringResource(R.string.cd_cards_add),
+                    modifier = Modifier.size(if (isCompactWidth) 19.dp else 21.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardShowcasePage(
+    card: CardItem,
+    linkedPocket: Pocket?,
+    hideBalance: Boolean,
+    enableFreeHorizontalTilt: Boolean,
+    pagerRotationY: Float,
+    pagerScale: Float,
+    pagerAlpha: Float,
+    onToggleHideBalance: () -> Unit,
+    onCardClick: () -> Unit,
+    onPocketClick: () -> Unit,
+) {
+    val density = LocalDensity.current.density
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pagerScale
+                scaleY = pagerScale
+                alpha = pagerAlpha
+                rotationY = pagerRotationY
+                cameraDistance = 14f * density
+            },
+    ) {
+        val cardWidth = (maxWidth * 0.58f).coerceIn(184.dp, 232.dp)
+        val alignedStart = ((maxWidth - cardWidth) / 2f).coerceAtLeast(DompetkuDimens.ScreenPaddingH)
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            StaggeredEntrance(
+                index = 0,
+                stepDelayMs = 40,
+                initialOffsetYDp = 10.dp,
+                modifier = Modifier.padding(start = alignedStart + 2.dp, end = DompetkuDimens.ScreenPaddingH),
+            ) {
+                Text(
+                    text = card.holderName,
+                    style = DompetkuTextStyles.InputBody.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.5.sp,
+                    ),
+                    color = DompetkuColors.CardOwnerGray,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            VirtualCard(
+                holderName = card.holderName,
+                theme = card.theme,
+                last4 = card.last4,
+                animateEntrance = true,
+                interactiveTilt = true,
+                enableFreeHorizontalTilt = enableFreeHorizontalTilt,
+                onClick = onCardClick,
+                modifier = Modifier
+                    .padding(start = alignedStart)
+                    .width(cardWidth),
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Baris dompet terhubung + saldo sejajar tepi kiri kartu dan leluasa ke kanan (Kartu.jpeg)
+            StaggeredEntrance(
+                index = 1,
+                stepDelayMs = 60,
+                initialOffsetYDp = 10.dp,
+                modifier = Modifier.padding(start = alignedStart, end = DompetkuDimens.ScreenPaddingH),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clip(DompetkuRadii.CardSmall)
+                            .pressScaleClickable(
+                                pressedScale = 0.96f,
+                                enabled = linkedPocket != null,
+                                role = Role.Button,
+                                onClick = onPocketClick,
+                            )
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_link_chain),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = linkedPocket?.name ?: stringResource(R.string.cards_unlinked_pocket),
+                            style = DompetkuTextStyles.InputBody.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                            ),
+                            color = DompetkuColors.CardOwnerGray,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    HideBalanceText(
+                        amount = linkedPocket?.balance ?: 0L,
+                        hidden = hideBalance,
+                        style = DompetkuTextStyles.PocketBalance.copy(fontSize = 14.5.sp),
+                        color = DompetkuColors.TextHeading,
+                        showEyeToggle = true,
+                        onToggleHidden = onToggleHideBalance,
+                        eyeIconSize = 18.dp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Kartu virtual vertikal Dompetku (ARSITEKTUR.md §5 — VirtualCard).
+ * - Proporsi 1 : 1.59 (`aspectRatio(0.629f)`) mengikuti Kartu.jpeg.
+ * - Tema `cream`, `yellow`, dan `dark` dengan gradasi 2-warna + pola geometris guilloché & titik halus.
+ * - Wordmark vertikal "Dompetku" + nama pemilik + "DOMPETKU / Virtual" (tanpa logo Jago/Visa).
+ * - Animasi masuk dengan skala & rotasi kecil, interaksi geser miring 3D yang kembali dengan pegas,
+ *   dan sapuan kilau (sheen) saat diketuk.
+ */
+@Composable
+fun VirtualCard(
+    holderName: String,
+    theme: String,
+    modifier: Modifier = Modifier,
+    last4: String? = null,
+    animateEntrance: Boolean = false,
+    interactiveTilt: Boolean = true,
+    enableFreeHorizontalTilt: Boolean = true,
+    onClick: (() -> Unit)? = null,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current.density
+
+    val normalizedTheme = CardRules.normalizeThemeOrDefault(theme)
+    val colorAnimSpec = tween<Color>(durationMillis = if (reduceMotion) 0 else 280)
+
+    val bgStart by animateColorAsState(
+        targetValue = when (normalizedTheme) {
+            CardItem.THEME_YELLOW -> DompetkuColors.CardYellowStart
+            CardItem.THEME_DARK -> DompetkuColors.CardDark
+            else -> DompetkuColors.CardCreamStart
+        },
+        animationSpec = colorAnimSpec,
+        label = "card_bg_start",
+    )
+    val bgEnd by animateColorAsState(
+        targetValue = when (normalizedTheme) {
+            CardItem.THEME_YELLOW -> DompetkuColors.CardYellowEnd
+            CardItem.THEME_DARK -> DompetkuColors.CardDarkEnd
+            else -> DompetkuColors.CardCreamEnd
+        },
+        animationSpec = colorAnimSpec,
+        label = "card_bg_end",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when (normalizedTheme) {
+            CardItem.THEME_YELLOW -> DompetkuColors.CardYellowBorder
+            CardItem.THEME_DARK -> DompetkuColors.CardDarkBorder
+            else -> DompetkuColors.CardCreamBorder
+        },
+        animationSpec = colorAnimSpec,
+        label = "card_border",
+    )
+    val wordmarkColor by animateColorAsState(
+        targetValue = when (normalizedTheme) {
+            CardItem.THEME_YELLOW -> DompetkuColors.OnPrimaryDark.copy(alpha = 0.88f)
+            CardItem.THEME_DARK -> DompetkuColors.Primary
+            else -> DompetkuColors.PrimaryVibrant
+        },
+        animationSpec = colorAnimSpec,
+        label = "card_wordmark",
+    )
+    val holderColor by animateColorAsState(
+        targetValue = when (normalizedTheme) {
+            CardItem.THEME_DARK -> DompetkuColors.CardCreamStart
+            CardItem.THEME_YELLOW -> DompetkuColors.OnPrimaryDark
+            else -> Color(0xFF1A1712)
+        },
+        animationSpec = colorAnimSpec,
+        label = "card_holder",
+    )
+    val subTextColor by animateColorAsState(
+        targetValue = when (normalizedTheme) {
+            CardItem.THEME_DARK -> Color(0xFFA8A298)
+            CardItem.THEME_YELLOW -> Color(0xFF4A2C00)
+            else -> DompetkuColors.TextSecondary
+        },
+        animationSpec = colorAnimSpec,
+        label = "card_subtext",
+    )
+
+    // Animasi masuk kartu: skala & rotasi kecil dengan pegas
+    val entranceScale = remember { Animatable(if (animateEntrance && !reduceMotion) 0.88f else 1f) }
+    val entranceRotZ = remember { Animatable(if (animateEntrance && !reduceMotion) -4.2f else 0f) }
+    val entranceRotY = remember { Animatable(if (animateEntrance && !reduceMotion) -11f else 0f) }
+    val entranceAlpha = remember { Animatable(if (animateEntrance && !reduceMotion) 0f else 1f) }
+
+    LaunchedEffect(animateEntrance, reduceMotion) {
+        if (!animateEntrance || reduceMotion) {
+            entranceScale.snapTo(1f)
+            entranceRotZ.snapTo(0f)
+            entranceRotY.snapTo(0f)
+            entranceAlpha.snapTo(1f)
+        } else {
+            val springSpec = spring<Float>(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessLow,
+            )
+            launch { entranceAlpha.animateTo(1f, tween(280, easing = FastOutSlowInEasing)) }
+            launch { entranceScale.animateTo(1f, springSpec) }
+            launch { entranceRotZ.animateTo(0f, springSpec) }
+            launch { entranceRotY.animateTo(0f, springSpec) }
+        }
+    }
+
+    // Animasi miring ringan interaktif 3D + kembali dengan pegas
+    val tiltRotX = remember { Animatable(0f) }
+    val tiltRotY = remember { Animatable(0f) }
+    val tapScale = remember { Animatable(1f) }
+    val sheenProgress = remember { Animatable(-0.6f) }
+
+    fun springTiltBack() {
+        val returnSpring = spring<Float>(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        )
+        scope.launch { tiltRotX.animateTo(0f, returnSpring) }
+        scope.launch { tiltRotY.animateTo(0f, returnSpring) }
+    }
+
+    val gestureModifier = if (interactiveTilt && !reduceMotion) {
+        val tiltMod = if (enableFreeHorizontalTilt) {
+            Modifier.pointerInput(enableFreeHorizontalTilt) {
+                detectDragGestures(
+                    onDragEnd = { springTiltBack() },
+                    onDragCancel = { springTiltBack() },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        val nextY = (tiltRotY.value + dragAmount.x * 0.11f).coerceIn(-14f, 14f)
+                        val nextX = (tiltRotX.value - dragAmount.y * 0.11f).coerceIn(-12f, 12f)
+                        scope.launch {
+                            tiltRotY.snapTo(nextY)
+                            tiltRotX.snapTo(nextX)
+                        }
+                    },
+                )
+            }
+        } else {
+            Modifier.pointerInput(enableFreeHorizontalTilt) {
+                detectVerticalDragGestures(
+                    onDragEnd = { springTiltBack() },
+                    onDragCancel = { springTiltBack() },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        val nextX = (tiltRotX.value - dragAmount * 0.12f).coerceIn(-12f, 12f)
+                        val nextY = (tiltRotY.value + dragAmount * 0.04f).coerceIn(-6f, 6f)
+                        scope.launch {
+                            tiltRotX.snapTo(nextX)
+                            tiltRotY.snapTo(nextY)
+                        }
+                    },
+                )
+            }
+        }
+        tiltMod.pointerInput(onClick) {
+            detectTapGestures(
+                onPress = {
+                    scope.launch { tapScale.animateTo(0.97f, tween(90)) }
+                    tryAwaitRelease()
+                    scope.launch {
+                        tapScale.animateTo(
+                            1f,
+                            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                        )
+                    }
+                },
+                onTap = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    scope.launch {
+                        sheenProgress.snapTo(-0.5f)
+                        sheenProgress.animateTo(
+                            targetValue = 1.6f,
+                            animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+                        )
+                    }
+                    onClick?.invoke()
+                },
+            )
+        }
+    } else if (onClick != null) {
+        Modifier.pointerInput(onClick) {
+            detectTapGestures(onTap = { onClick() })
+        }
+    } else {
+        Modifier
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .aspectRatio(0.629f)
+            .graphicsLayer {
+                val combinedScale = entranceScale.value * tapScale.value
+                scaleX = combinedScale
+                scaleY = combinedScale
+                alpha = entranceAlpha.value
+                rotationZ = entranceRotZ.value
+                rotationX = tiltRotX.value
+                rotationY = entranceRotY.value + tiltRotY.value
+                cameraDistance = 14f * density
+            }
+            .softCardShadow(shape = DompetkuRadii.CardSmall, elevation = 6.dp)
+            .clip(DompetkuRadii.CardSmall)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(bgStart, bgEnd),
+                    start = Offset.Zero,
+                    end = Offset(600f, 950f),
+                ),
+            )
+            .border(DompetkuDimens.BorderWidthThin, borderColor, DompetkuRadii.CardSmall)
+            .then(gestureModifier),
+    ) {
+        val isCompactCard = maxWidth < 165.dp
+        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        // Tipografi grafis pada permukaan kartu diskalakan proporsional terhadap lebar kartu agar
+        // tidak pernah terpotong pada fontScale 1.3x (320-420 dp).
+        val artworkScale = 1f / fontScale.coerceAtMost(1.35f)
+        val wordmarkSp = ((maxWidth.value * 0.145f).coerceIn(20f, 30f) * artworkScale).sp
+        val holderSp = ((if (isCompactCard) 9.5f else 11.8f) * (1f / fontScale.coerceAtMost(1.15f))).sp
+        val brandCapsSp = ((maxWidth.value * 0.064f).coerceIn(9.5f, 13.5f) * artworkScale).sp
+        val virtualSubSp = ((maxWidth.value * 0.049f).coerceIn(8f, 10.5f) * artworkScale).sp
+
+        // Pola guilloché halus + dot-matrix + kilau dinamis saat miring/diketuk
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val patternBase = if (normalizedTheme == CardItem.THEME_DARK) {
+                DompetkuColors.Primary
+            } else {
+                wordmarkColor
+            }
+
+            // Busur konsentris tipis di pojok kanan-atas
+            val arcCenter = Offset(w * 0.92f, h * 0.14f)
+            drawCircle(
+                color = patternBase.copy(alpha = 0.08f),
+                radius = w * 0.34f,
+                center = arcCenter,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            drawCircle(
+                color = patternBase.copy(alpha = 0.055f),
+                radius = w * 0.52f,
+                center = arcCenter,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+
+            // Micro dot-matrix tipis di area kanan-atas yang polos
+            val step = 11.dp.toPx()
+            val dotR = 1.1.dp.toPx()
+            for (row in 0 until 4) {
+                for (col in 0 until 4) {
+                    val alpha = 0.085f * ((col + 1) / 4f) * (1f - row / 5f)
+                    drawCircle(
+                        color = patternBase.copy(alpha = alpha),
+                        radius = dotR,
+                        center = Offset(w - 14.dp.toPx() - (3 - col) * step, 16.dp.toPx() + row * step),
+                    )
+                }
+            }
+
+            // Kilau dinamis mengikuti sudut miring 3D saat pengguna menggeser kartu
+            val tiltMagnitude = (abs(tiltRotX.value) + abs(tiltRotY.value)) / 26f
+            if (tiltMagnitude > 0.02f) {
+                val shiftX = w * (0.5f + tiltRotY.value / 28f)
+                val shiftY = h * (0.5f - tiltRotX.value / 24f)
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = (0.26f * tiltMagnitude).coerceAtMost(0.24f)),
+                            Color.Transparent,
+                        ),
+                        center = Offset(shiftX, shiftY),
+                        radius = w * 0.9f,
+                    ),
+                )
+            }
+
+            // Sapuan kilau diagonal (sheen sweep) saat kartu diketuk
+            val p = sheenProgress.value
+            if (p in -0.45f..1.55f) {
+                val bandStart = Offset(w * (p - 0.35f), h * (p - 0.25f))
+                val bandEnd = Offset(w * (p + 0.35f), h * (p + 0.25f))
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.34f),
+                            Color.Transparent,
+                        ),
+                        start = bandStart,
+                        end = bandEnd,
+                    ),
+                )
+            }
+        }
+
+        // Konten Kartu: Wordmark vertikal Dompetku di kiri + Nama & DOMPETKU Virtual di kanan
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    horizontal = if (isCompactCard) 10.dp else 14.dp,
+                    vertical = if (isCompactCard) 12.dp else 16.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Sisi Kiri: Wordmark vertikal "Dompetku" + 3 titik aksen koin khas Dompetku
+            Column(
+                modifier = Modifier
+                    .weight(0.46f)
+                    .fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = wordmarkSp,
+                    letterSpacing = (-0.8).sp,
+                    color = wordmarkColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.verticalRotatedWordmark(),
+                )
+                Spacer(modifier = Modifier.height(if (isCompactCard) 6.dp else 10.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompactCard) 3.dp else 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(3) {
+                        Box(
+                            modifier = Modifier
+                                .size(if (isCompactCard) 4.dp else 5.5.dp)
+                                .clip(CircleShape)
+                                .background(wordmarkColor),
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(if (isCompactCard) 4.dp else 8.dp))
+
+            // Sisi Kanan: Nama pemilik di tengah + label DOMPETKU Virtual di kanan bawah
+            Column(
+                modifier = Modifier
+                    .weight(0.54f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End,
+            ) {
+                Spacer(modifier = Modifier.height(if (isCompactCard) 14.dp else 24.dp))
+
+                Text(
+                    text = holderName.ifBlank { stringResource(R.string.auth_default_user_name) },
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = holderSp,
+                    lineHeight = (holderSp.value + 3.5f).sp,
+                    color = holderColor,
+                    textAlign = TextAlign.End,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (!last4.isNullOrBlank()) {
+                        Text(
+                            text = stringResource(R.string.trx_card_masked_last4, last4),
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = ((if (isCompactCard) 8.5f else 10f) * artworkScale).sp,
+                            color = subTextColor,
+                            maxLines = 1,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+                    Text(
+                        text = stringResource(R.string.cards_brand_caps),
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = brandCapsSp,
+                        letterSpacing = 0.6.sp,
+                        color = subTextColor,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Text(
+                        text = stringResource(R.string.cards_virtual_subtitle),
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = virtualSubSp,
+                        color = subTextColor,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CardsGuideBottomSheet(
+    onDismiss: () -> Unit,
+    onAddCardClick: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = DompetkuColors.Surface,
+        shape = DompetkuRadii.BottomSheetTop,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .subtleDotPattern(columns = 5, rows = 3, alignEnd = true)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = DompetkuDimens.SpaceLg, vertical = DompetkuDimens.SpaceSm),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.cards_guide_title),
+                    style = DompetkuTextStyles.PinTitle,
+                    color = DompetkuColors.TextHeading,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(DompetkuColors.SurfaceInput)
+                        .pressScaleClickable(pressedScale = 0.9f, onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.action_cancel),
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.cards_guide_subtitle),
+                style = DompetkuTextStyles.PocketSubtitle,
+                color = DompetkuColors.TextMuted,
+            )
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
+
+            GuideInfoCard(
+                title = stringResource(R.string.cards_guide_step1_title),
+                body = stringResource(R.string.cards_guide_step1_desc),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            GuideInfoCard(
+                title = stringResource(R.string.cards_guide_step2_title),
+                body = stringResource(R.string.cards_guide_step2_desc),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            GuideInfoCard(
+                title = stringResource(R.string.cards_guide_step3_title),
+                body = stringResource(R.string.cards_guide_step3_desc),
+            )
+
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
+            PrimaryButton(
+                text = stringResource(R.string.cards_guide_cta),
+                onClick = onAddCardClick,
+            )
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceXs))
+            SecondaryPillButton(
+                text = stringResource(R.string.action_understood),
+                onClick = onDismiss,
+            )
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CardsHelpBottomSheet(
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = DompetkuColors.Surface,
+        shape = DompetkuRadii.BottomSheetTop,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .subtleDotPattern(columns = 5, rows = 3, alignEnd = true)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = DompetkuDimens.SpaceLg, vertical = DompetkuDimens.SpaceSm),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.cards_help_title),
+                    style = DompetkuTextStyles.PinTitle,
+                    color = DompetkuColors.TextHeading,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(DompetkuColors.SurfaceInput)
+                        .pressScaleClickable(pressedScale = 0.9f, onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.action_cancel),
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
+
+            GuideInfoCard(
+                title = stringResource(R.string.cards_help_q1_title),
+                body = stringResource(R.string.cards_help_q1_body),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            GuideInfoCard(
+                title = stringResource(R.string.cards_help_q2_title),
+                body = stringResource(R.string.cards_help_q2_body),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            GuideInfoCard(
+                title = stringResource(R.string.cards_help_q3_title),
+                body = stringResource(R.string.cards_help_q3_body),
+            )
+
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
+            PrimaryButton(
+                text = stringResource(R.string.action_understood),
+                onClick = onDismiss,
+            )
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
+        }
+    }
+}
+
+@Composable
+private fun GuideInfoCard(title: String, body: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(DompetkuRadii.CardMedium)
+            .background(DompetkuColors.Background)
+            .padding(DompetkuDimens.SpaceMd),
+    ) {
+        Text(
+            text = title,
+            style = DompetkuTextStyles.PocketBalance,
+            color = DompetkuColors.TextHeading,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = body,
+            style = DompetkuTextStyles.PocketSubtitle,
+            color = DompetkuColors.TextMuted,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CardDetailBottomSheet(
+    card: CardItem,
+    linkedPocket: Pocket?,
+    isDeleting: Boolean,
+    onDismiss: () -> Unit,
+    onOpenPocketClick: () -> Unit,
+    onRequestDelete: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val themeName = when (CardRules.normalizeThemeOrDefault(card.theme)) {
+        CardItem.THEME_YELLOW -> stringResource(R.string.cards_theme_yellow)
+        CardItem.THEME_DARK -> stringResource(R.string.cards_theme_dark)
+        else -> stringResource(R.string.cards_theme_cream)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = DompetkuColors.Surface,
+        shape = DompetkuRadii.BottomSheetTop,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .subtleDotPattern(columns = 5, rows = 3, alignEnd = true)
+                .navigationBarsPadding()
+                .padding(horizontal = DompetkuDimens.SpaceLg, vertical = DompetkuDimens.SpaceSm),
+        ) {
+            Text(
+                text = stringResource(R.string.cards_detail_title),
+                style = DompetkuTextStyles.PinTitle,
+                color = DompetkuColors.TextHeading,
+            )
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceMd))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(DompetkuRadii.CardMedium)
+                    .background(DompetkuColors.Background)
+                    .padding(DompetkuDimens.SpaceMd),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CardDetailRow(stringResource(R.string.cards_detail_holder_label), card.holderName)
+                HorizontalDivider(color = DompetkuColors.Divider)
+                CardDetailRow(stringResource(R.string.cards_detail_theme_label), themeName)
+                HorizontalDivider(color = DompetkuColors.Divider)
+                CardDetailRow(
+                    stringResource(R.string.cards_detail_last4_label),
+                    card.last4?.let { stringResource(R.string.trx_card_masked_last4, it) }
+                        ?: stringResource(R.string.cards_detail_last4_none),
+                )
+                HorizontalDivider(color = DompetkuColors.Divider)
+                CardDetailRow(
+                    stringResource(R.string.cards_detail_pocket_label),
+                    linkedPocket?.let { "${it.name} (${RupiahFormat.format(it.balance)})" }
+                        ?: stringResource(R.string.cards_unlinked_pocket),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceLg))
+            if (linkedPocket != null) {
+                PrimaryButton(
+                    text = stringResource(R.string.cards_detail_open_pocket),
+                    onClick = onOpenPocketClick,
+                )
+                Spacer(modifier = Modifier.height(DompetkuDimens.SpaceXs))
+            }
+            SecondaryPillButton(
+                text = stringResource(R.string.cards_detail_delete_btn),
+                loading = isDeleting,
+                onClick = onRequestDelete,
+            )
+            Spacer(modifier = Modifier.height(DompetkuDimens.SpaceSm))
+        }
+    }
+}
+
+@Composable
+private fun CardDetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = DompetkuTextStyles.PocketSubtitle,
+            color = DompetkuColors.TextSecondary,
+        )
+        Spacer(modifier = Modifier.width(DompetkuDimens.SpaceSm))
+        Text(
+            text = value,
+            style = DompetkuTextStyles.PocketBalance,
+            color = DompetkuColors.TextPrimary,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+    }
+}
+
+private fun sampleCardsUiState(): CardsUiState {
+    val main = Pocket(
+        id = "main",
+        name = "Dompet Utama",
+        type = Pocket.TYPE_MAIN,
+        balance = 1_250_000L,
+        iconKey = Pocket.ICON_KEY_MAIN,
+        primary = true,
+    )
+    return CardsUiState(
+        isLoading = false,
+        activePockets = listOf(main),
+        allPocketsMap = mapOf(main.id to main),
+        defaultHolderName = "Muhammad Arya Syifa",
+        cards = listOf(
+            CardItem(
+                id = "c1",
+                holderName = "Muhammad Arya Syifa",
+                pocketId = "main",
+                last4 = "1697",
+                theme = CardItem.THEME_CREAM,
+            ),
+        ),
     )
 }
 
 @Preview(showBackground = true, widthDp = 320, heightDp = 640)
 @Composable
 private fun CardsScreenPreview320() {
-    DompetkuTheme {
+    DompetkuTheme(reduceMotionOverride = true) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(DompetkuColors.Background)
-                .amberHeaderGlow(),
+                .dompetkuAmbientBackground(),
         ) {
-            CardsScreen()
+            CardsScreen(
+                uiState = sampleCardsUiState(),
+                onToggleHideBalance = {},
+                onAddCardClick = {},
+                onOpenPocketClick = {},
+                onDeleteCard = { _, _ -> },
+                onClearActionError = {},
+                onRetry = {},
+            )
         }
     }
 }
@@ -48,29 +1353,45 @@ private fun CardsScreenPreview320() {
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 private fun CardsScreenPreview360() {
-    DompetkuTheme {
+    DompetkuTheme(reduceMotionOverride = true) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(DompetkuColors.Background)
-                .amberHeaderGlow(),
+                .dompetkuAmbientBackground(),
         ) {
-            CardsScreen()
+            CardsScreen(
+                uiState = sampleCardsUiState(),
+                onToggleHideBalance = {},
+                onAddCardClick = {},
+                onOpenPocketClick = {},
+                onDeleteCard = { _, _ -> },
+                onClearActionError = {},
+                onRetry = {},
+            )
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 412, heightDp = 915)
+@Preview(showBackground = true, widthDp = 412, heightDp = 915, fontScale = 1.3f)
 @Composable
-private fun CardsScreenPreview412() {
-    DompetkuTheme {
+private fun CardsScreenPreview412LargeFont() {
+    DompetkuTheme(reduceMotionOverride = true) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(DompetkuColors.Background)
-                .amberHeaderGlow(),
+                .dompetkuAmbientBackground(),
         ) {
-            CardsScreen()
+            CardsScreen(
+                uiState = sampleCardsUiState(),
+                onToggleHideBalance = {},
+                onAddCardClick = {},
+                onOpenPocketClick = {},
+                onDeleteCard = { _, _ -> },
+                onClearActionError = {},
+                onRetry = {},
+            )
         }
     }
 }

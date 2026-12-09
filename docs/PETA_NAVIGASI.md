@@ -102,8 +102,8 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 | `TransactionsScreen` | Tile `Topup Pulsa & Data` / `PLN` / `Internet & TV` | Bottom Sheet `"Segera hadir"` konsisten | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
 | `TransactionsScreen` | Tile `Fitur Lainnya` | Bottom Sheet `Fitur Lainnya` berkategori (aksi aktif MVP + `Kurs` & layanan `"Segera hadir"`) | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
 | `TransactionsScreen` | Pil `Tagih Uang` & `Scan QRIS` | Bottom Sheet `"Segera hadir"` konsisten | Press scale + Bottom Sheet naik pegas | Selesai (M6) |
-| `TransactionsScreen` | `Kartu Dompetku → Lihat Semua` & kartu mini | Pindah ke tab `cards` (atau `cards/add` saat kosong di M7) | Press scale + Tab Crossfade | Selesai (M6 → penuh M7) |
-| `TransactionsScreen` | Pil dompet & ikon mata di bawah `Kartu Dompetku` | `pockets/{id}` / toggle sembunyi saldo dengan crossfade mata | Press scale + Crossfade mata | Selesai (M6) |
+| `TransactionsScreen` | `Kartu Dompetku → Lihat Semua` & kartu mini | Tab `cards` (atau `cards/add` saat belum ada kartu) | Press scale + Tab Crossfade / Modal Vertikal | Selesai (M6–M7) |
+| `TransactionsScreen` | Pil dompet & ikon mata di bawah `Kartu Dompetku` | `pockets/{id}` / toggle sembunyi saldo dengan crossfade mata | Press scale + Crossfade mata | Selesai (M6–M7) |
 | `TransactionsScreen` | Tile `Kurs Mata Uang` (`Layanan Lainnya`) | Bottom Sheet `"Segera hadir"` Kurs Mata Uang (diaktifkan di M10) | Press scale + Bottom Sheet naik pegas | Selesai placeholder (M6 → aktif M10) |
 | `AddTransactionScreen` (`transactions/add/{type}`) | Tombol `←` | `popBackStack()` | Modal Vertikal (turun) | Selesai (M4) |
 | `AddTransactionScreen` | Switch `Pengeluaran` / `Pemasukan` | Ubah jenis transaksi & daftar kategori | `animateColorAsState` + crossfade kategori | Selesai (M4) |
@@ -124,10 +124,30 @@ Daftar seluruh elemen yang dapat diketuk di setiap layar, tujuan (route atau aks
 
 ---
 
-## 4. Layar Tahap Berikutnya (M7–M9)
+## 4. Tab Kartu & Tambah Kartu (M7)
+
+| Layar Asal | Elemen | Tujuan (Route / Aksi) | Animasi Transisi | Status |
+|---|---|---|---|---|
+| `CardsScreen` | Pil `Panduan` (kanan atas) | Bottom Sheet Panduan Kartu Dompetku (dengan pintasan `Tambah Kartu Baru`) | Press scale + Bottom Sheet naik pegas | Selesai (M7) |
+| `CardsScreen` | Tombol `?` (kanan atas) | Bottom Sheet Bantuan Kartu Virtual (FAQ) | Press scale + Bottom Sheet naik pegas | Selesai (M7) |
+| `CardsScreen` | Tombol `+` / CTA `Buat Kartu Pertama` (kosong) | `cards/add` (`AddCardScreen`) | Press scale + Modal Vertikal (naik dari bawah) | Selesai (M7) |
+| `CardsScreen` | Kartu `VirtualCard` (geser) | Miring ringan 3D mengikuti geser + pantulan kilau, kembali dengan pegas (`HorizontalPager` jika > 1 kartu) | 3D rotationX/Y + spring return + perspektif pager | Selesai (M7) |
+| `CardsScreen` | Kartu `VirtualCard` (ketuk) | Sapuan kilau diagonal + Bottom Sheet Detail Kartu (`Buka Dompet Terkait` / `Hapus Kartu` dengan konfirmasi) | Sheen sweep + Bottom Sheet naik pegas | Selesai (M7) |
+| `CardsScreen` | Baris dompet terhubung di bawah kartu | `pockets/{pocketId}` (`PocketDetailScreen`) | Press scale + Slide Horizontal (Push) | Selesai (M7) |
+| `CardsScreen` | Ikon mata di baris saldo kartu | Toggle sembunyi/tampil saldo kartu | Crossfade & skala ikon mata + slide vertikal saldo | Selesai (M7) |
+| `CardsScreen` | Tombol `Coba Lagi` (error) | `cardsViewModel.startObserving()` | Press scale | Selesai (M7) |
+| `AddCardScreen` (`cards/add`) | Tombol `←` | `popBackStack()` → `cards` | Modal Vertikal (turun) | Selesai (M7) |
+| `AddCardScreen` | Pratinjau `VirtualCard` | Update real-time nama, 4 digit, tema + bisa dimiringkan 3D | Crossfade warna tema + pantul skala pegas | Selesai (M7) |
+| `AddCardScreen` | Swatch Tema (`Krem` / `Kuning` / `Gelap`) | Ubah `theme` kartu | Press scale + cincin seleksi + crossfade pratinjau | Selesai (M7) |
+| `AddCardScreen` | Pemilih `Dompet Terhubung` | Bottom Sheet daftar dompet aktif | Bottom Sheet naik pegas + scrim | Selesai (M7) |
+| `AddCardScreen` | Tombol `Buat Kartu` | Validasi → simpan ke Firestore `users/{uid}/cards/{id}` → Sheet Centang Sukses → `popBackStack()` | Shake jika invalid; loading → centang + Sheet sukses | Selesai (M7) |
+
+---
+
+## 5. Layar Tahap Berikutnya (M8–M10)
 
 | Layar Asal | Elemen | Tujuan | Status |
 |---|---|---|---|
-| `CardsScreen` & `AddCardScreen` | Panduan, `?`, `+`, `VirtualCard`, pilih tema & dompet | `cards/add` & sheet panduan | Belum (M7) |
 | `ReportScreen` | Filter periode/dompet, `Simpan PDF`, `Bagikan` | `reports` + PDF Downloads/Share | Belum (M8) |
 | `ProfileScreen`, `EditProfileScreen`, `ChangePinScreen` | Ubah nama, ganti PIN, keluar, arsip | `profile/edit`, `profile/pin` | Belum (M9) |
+| Kurs Mata Uang (F11) | Konversi & daftar kurs Frankfurter (titik masuk sudah ada di Beranda & Transaksi) | Layar Kurs (M10) | Placeholder (M6 → aktif M10) |

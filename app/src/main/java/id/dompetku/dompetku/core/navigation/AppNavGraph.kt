@@ -52,7 +52,9 @@ import id.dompetku.dompetku.feature.auth.AuthNavEvent
 import id.dompetku.dompetku.feature.auth.AuthViewModel
 import id.dompetku.dompetku.feature.auth.LoginScreen
 import id.dompetku.dompetku.feature.auth.OtpScreen
+import id.dompetku.dompetku.feature.cards.AddCardScreen
 import id.dompetku.dompetku.feature.cards.CardsScreen
+import id.dompetku.dompetku.feature.cards.CardsViewModel
 import id.dompetku.dompetku.feature.home.HomeScreen
 import id.dompetku.dompetku.feature.home.HomeViewModel
 import id.dompetku.dompetku.feature.pin.CreatePinScreen
@@ -69,6 +71,7 @@ import id.dompetku.dompetku.feature.pockets.PocketsViewModel
 import id.dompetku.dompetku.data.model.TransactionEntry
 import id.dompetku.dompetku.feature.profile.ProfileScreen
 import id.dompetku.dompetku.feature.transactions.AddTransactionScreen
+import id.dompetku.dompetku.feature.transactions.FeaturedCardSummary
 import id.dompetku.dompetku.feature.transactions.TransactionHistoryScreen
 import id.dompetku.dompetku.feature.transactions.TransactionsScreen
 import id.dompetku.dompetku.feature.transactions.TransactionsViewModel
@@ -88,12 +91,14 @@ fun AppNavGraph(
     homeViewModel: HomeViewModel = hiltViewModel(),
     pocketsViewModel: PocketsViewModel = hiltViewModel(),
     transactionsViewModel: TransactionsViewModel = hiltViewModel(),
+    cardsViewModel: CardsViewModel = hiltViewModel(),
 ) {
     val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
     val pinUiState by pinViewModel.uiState.collectAsStateWithLifecycle()
     val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val pocketsUiState by pocketsViewModel.uiState.collectAsStateWithLifecycle()
     val transactionsUiState by transactionsViewModel.uiState.collectAsStateWithLifecycle()
+    val cardsUiState by cardsViewModel.uiState.collectAsStateWithLifecycle()
     val reduceMotion = LocalReduceMotion.current
 
     // Tunggu pembacaan awal status PIN dari DataStore agar tidak terjadi kedipan layar.
@@ -619,7 +624,7 @@ fun AppNavGraph(
                 )
             }
 
-            // Tab 3: Transaksi (M6b penuh sesuai Transaksi.jpeg)
+            // Tab 3: Transaksi (M6b penuh + integrasi Kartu Dompetku real-time M7)
             composable(Routes.TRANSACTIONS) {
                 val trxTabState = when {
                     transactionsUiState.isLoading && transactionsUiState.activePockets.isEmpty() ->
@@ -628,12 +633,22 @@ fun AppNavGraph(
                         TabScreenState.Error(stringResource(transactionsUiState.loadErrorRes!!))
                     else -> TabScreenState.Content
                 }
+                val liveFeaturedCard = remember(cardsUiState.featuredCard, cardsUiState.allPocketsMap) {
+                    cardsUiState.featuredCard?.let { card ->
+                        FeaturedCardSummary(
+                            holderName = card.holderName,
+                            last4 = card.last4,
+                            theme = card.theme,
+                            pocket = cardsUiState.pocketFor(card),
+                        )
+                    }
+                }
                 TransactionsScreen(
                     state = trxTabState,
-                    featuredCard = null,
+                    featuredCard = liveFeaturedCard,
                     fallbackPrimaryPocket = homeUiState.primaryPocket,
-                    hideBalance = homeUiState.hideBalance,
-                    onToggleHideBalance = homeViewModel::toggleHideBalance,
+                    hideBalance = cardsUiState.hideBalance,
+                    onToggleHideBalance = cardsViewModel::toggleHideBalance,
                     onAddExpenseClick = {
                         transactionsViewModel.resetFormState()
                         navController.navigate(Routes.addTransaction(TransactionEntry.TYPE_EXPENSE))
@@ -654,11 +669,17 @@ fun AppNavGraph(
                         navController.navigate(Routes.POCKETS_LINK)
                     },
                     onSeeAllCardsClick = { navigateToBottomTab(Routes.CARDS) },
-                    onAddCardClick = { navigateToBottomTab(Routes.CARDS) },
+                    onAddCardClick = {
+                        cardsViewModel.resetFormState()
+                        navController.navigate(Routes.CARDS_ADD)
+                    },
                     onOpenPocketClick = { pocketId ->
                         navController.navigate(Routes.pocketDetail(pocketId))
                     },
-                    onRetry = transactionsViewModel::startObserving,
+                    onRetry = {
+                        transactionsViewModel.startObserving()
+                        cardsViewModel.startObserving()
+                    },
                 )
             }
 
@@ -769,7 +790,52 @@ fun AppNavGraph(
                 )
             }
 
-            composable(Routes.CARDS) { CardsScreen() }
+            // Tab 4: Kartu (M7)
+            composable(Routes.CARDS) {
+                CardsScreen(
+                    uiState = cardsUiState,
+                    onToggleHideBalance = cardsViewModel::toggleHideBalance,
+                    onAddCardClick = {
+                        cardsViewModel.resetFormState()
+                        navController.navigate(Routes.CARDS_ADD)
+                    },
+                    onOpenPocketClick = { pocketId ->
+                        navController.navigate(Routes.pocketDetail(pocketId))
+                    },
+                    onDeleteCard = cardsViewModel::deleteCard,
+                    onClearActionError = cardsViewModel::clearActionError,
+                    onRetry = cardsViewModel::startObserving,
+                )
+            }
+
+            // M7: Tambah Kartu Baru (Modal naik dari bawah)
+            composable(
+                route = Routes.CARDS_ADD,
+                enterTransition = { modalEnter },
+                exitTransition = { pushExit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { modalPopExit },
+            ) {
+                AddCardScreen(
+                    uiState = cardsUiState,
+                    onBackClick = {
+                        cardsViewModel.resetFormState()
+                        navController.popBackStack()
+                    },
+                    onClearError = cardsViewModel::clearFormError,
+                    onCreateCard = cardsViewModel::createCard,
+                    onSuccessDismissed = {
+                        cardsViewModel.resetFormState()
+                        navController.popBackStack()
+                    },
+                    onCreatePocketClick = {
+                        pocketsViewModel.clearFormState()
+                        navController.navigate(Routes.POCKETS_NEW)
+                    },
+                    onRetryLoad = cardsViewModel::startObserving,
+                )
+            }
+
             composable(Routes.PROFILE) { ProfileScreen() }
         }
     }

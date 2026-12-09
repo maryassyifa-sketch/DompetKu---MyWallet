@@ -32,10 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,6 +57,7 @@ import id.dompetku.dompetku.core.theme.pressScaleClickable
 import id.dompetku.dompetku.core.theme.softCardShadow
 import id.dompetku.dompetku.core.theme.subtleCardShadow
 import id.dompetku.dompetku.core.theme.subtleDotPattern
+import id.dompetku.dompetku.core.theme.verticalRotatedWordmark
 import id.dompetku.dompetku.core.ui.ComingSoonBottomSheet
 import id.dompetku.dompetku.core.ui.ComingSoonMicroBadge
 import id.dompetku.dompetku.core.ui.ErrorStateCard
@@ -641,15 +642,16 @@ private fun MiniVirtualCardArtwork(
                 center = Offset(size.width * 0.86f, size.height * 0.18f),
             )
         }
+        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         Text(
             text = stringResource(R.string.app_name),
             fontFamily = PlusJakartaSans,
             fontWeight = FontWeight.ExtraBold,
-            fontSize = 12.sp,
+            fontSize = (12.5f / fontScale.coerceAtMost(1.3f)).sp,
             color = wordmarkColor,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.rotate(-90f),
+            modifier = Modifier.verticalRotatedWordmark(),
         )
     }
 }

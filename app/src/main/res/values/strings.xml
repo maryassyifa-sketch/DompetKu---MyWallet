@@ -431,4 +431,70 @@
     <string name="trx_receipt_id_label">ID Transaksi</string>
     <string name="trx_receipt_fee_label">Biaya</string>
     <string name="trx_receipt_fee_free">Gratis</string>
+
+    <!-- M7 Kartu (CardsScreen & AddCardScreen) -->
+    <string name="cards_btn_guide">Panduan</string>
+    <string name="cd_cards_help">Bantuan kartu</string>
+    <string name="cd_cards_add">Tambah kartu baru</string>
+    <string name="cards_virtual_subtitle">Virtual</string>
+    <string name="cards_brand_caps">DOMPETKU</string>
+    <string name="cards_tilt_hint">Geser kartu untuk memiringkan · Ketuk untuk detail</string>
+    <string name="cards_empty_title">Belum Ada Kartu Dompetku</string>
+    <string name="cards_empty_subtitle">Buat kartu tampilan pertamamu dan hubungkan ke dompet aktif untuk pantau saldo lebih cepat.</string>
+    <string name="cards_empty_cta">Buat Kartu Pertama</string>
+    <string name="cards_error_load">Gagal memuat daftar kartu. Periksa koneksi internetmu lalu coba lagi.</string>
+    <string name="cards_unlinked_pocket">Dompet tidak aktif</string>
+
+    <string name="cards_guide_title">Panduan Kartu Dompetku</string>
+    <string name="cards_guide_subtitle">Kartu Dompetku membantu memvisualisasikan dompet aktifmu dengan tampilan kartu vertikal.</string>
+    <string name="cards_guide_step1_title">1. Pilih Gaya &amp; Nama Kartu</string>
+    <string name="cards_guide_step1_desc">Tentukan nama pemilik kartu, 4 digit label opsional, serta tema Krem, Kuning, atau Gelap.</string>
+    <string name="cards_guide_step2_title">2. Hubungkan ke Dompet Aktif</string>
+    <string name="cards_guide_step2_desc">Setiap kartu terhubung ke satu dompet aktif dan otomatis menampilkan saldo terbarunya di bawah kartu.</string>
+    <string name="cards_guide_step3_title">3. Interaksi &amp; Pantau Cepat</string>
+    <string name="cards_guide_step3_desc">Geser kartu untuk efek miring 3D, ketuk kartu untuk melihat rincian, atau ketuk nama dompet untuk membuka detailnya.</string>
+    <string name="cards_guide_cta">Tambah Kartu Baru</string>
+
+    <string name="cards_help_title">Bantuan Kartu Virtual</string>
+    <string name="cards_help_q1_title">Apakah ini kartu debit atau kredit asli?</string>
+    <string name="cards_help_q1_body">Bukan. Kartu Dompetku adalah kartu tampilan (visual) untuk memantau saldo dompetmu dengan cepat dan tidak terhubung ke jaringan pembayaran fisik.</string>
+    <string name="cards_help_q2_title">Apakah nomor kartu lengkap disimpan?</string>
+    <string name="cards_help_q2_body">Tidak. Dompetku hanya menyimpan label 4 digit opsional untuk memudahkan identifikasi di tampilan aplikasi.</string>
+    <string name="cards_help_q3_title">Bagaimana saldo di bawah kartu diperbarui?</string>
+    <string name="cards_help_q3_body">Saldo otomatis mengikuti setiap pemasukan, pengeluaran, dan transfer pada dompet yang terhubung secara real-time.</string>
+
+    <string name="cards_detail_title">Detail Kartu</string>
+    <string name="cards_detail_holder_label">Nama Pemilik</string>
+    <string name="cards_detail_theme_label">Tema Kartu</string>
+    <string name="cards_detail_last4_label">Label 4 Digit</string>
+    <string name="cards_detail_last4_none">Tidak diatur</string>
+    <string name="cards_detail_pocket_label">Dompet Terhubung</string>
+    <string name="cards_detail_open_pocket">Buka Dompet Terkait</string>
+    <string name="cards_detail_delete_btn">Hapus Kartu</string>
+    <string name="cards_delete_dialog_title">Hapus Kartu Ini?</string>
+    <string name="cards_delete_dialog_body">Kartu tampilan \"%1$s\" akan dihapus. Saldo dan transaksi pada dompet terhubung tetap aman.</string>
+    <string name="cards_delete_confirm">Hapus</string>
+
+    <string name="cards_add_title">Tambah Kartu</string>
+    <string name="cards_add_preview_hint">Pratinjau langsung berubah saat kamu mengetik atau memilih tema.</string>
+    <string name="cards_add_theme_label">Pilih Tema Kartu</string>
+    <string name="cards_theme_cream">Krem</string>
+    <string name="cards_theme_yellow">Kuning</string>
+    <string name="cards_theme_dark">Gelap</string>
+    <string name="cards_add_holder_label">Nama di Kartu</string>
+    <string name="cards_add_holder_hint">Contoh: Muhammad Arya Syifa</string>
+    <string name="cards_add_holder_counter">%1$d/40</string>
+    <string name="cards_add_pocket_label">Dompet Terhubung</string>
+    <string name="cards_add_last4_label">4 Digit Label (Opsional)</string>
+    <string name="cards_add_last4_hint">Contoh: 1697</string>
+    <string name="cards_add_last4_helper">Hanya label tampilan, bukan nomor kartu debit sungguhan.</string>
+    <string name="cards_add_submit_btn">Buat Kartu</string>
+    <string name="cards_add_success_title">Kartu Berhasil Dibuat</string>
+    <string name="cards_add_success_subtitle">Kartu tampilan barumu sudah terhubung ke dompet dan tampil di tab Kartu.</string>
+    <string name="cards_error_holder_empty">Nama pemilik kartu tidak boleh kosong.</string>
+    <string name="cards_error_holder_too_long">Nama pemilik kartu maksimal 40 karakter.</string>
+    <string name="cards_error_last4_invalid">Label 4 digit harus kosong atau berisi tepat 4 angka.</string>
+    <string name="cards_error_pocket_empty">Pilih dompet terhubung terlebih dahulu.</string>
+    <string name="cards_error_save">Gagal menyimpan kartu. Periksa koneksi internetmu lalu coba lagi.</string>
+    <string name="cards_error_delete">Gagal menghapus kartu. Silakan coba lagi.</string>
 </resources>

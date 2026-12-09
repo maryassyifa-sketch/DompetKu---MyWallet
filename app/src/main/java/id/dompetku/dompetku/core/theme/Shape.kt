@@ -31,8 +31,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -403,5 +405,27 @@ fun StaggeredEntrance(
         },
     ) {
         content()
+    }
+}
+
+/**
+ * Mengukur teks secara horizontal terlebih dahulu lalu merotasi -90° dengan menukar lebar & tinggi
+ * agar wordmark vertikal "Dompetku" pada kartu tidak pernah terpotong atau patah baris.
+ */
+fun Modifier.verticalRotatedWordmark(): Modifier = layout { measurable, constraints ->
+    val rotatedConstraints = Constraints(
+        minWidth = 0,
+        maxWidth = constraints.maxHeight,
+        minHeight = 0,
+        maxHeight = constraints.maxWidth,
+    )
+    val placeable = measurable.measure(rotatedConstraints)
+    layout(width = placeable.height, height = placeable.width) {
+        placeable.placeWithLayer(
+            x = (placeable.height - placeable.width) / 2,
+            y = (placeable.width - placeable.height) / 2,
+        ) {
+            rotationZ = -90f
+        }
     }
 }
