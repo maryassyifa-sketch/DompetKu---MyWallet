@@ -160,6 +160,10 @@ class TransactionRepository @Inject constructor(
             snapshotRegistration = transactionsCollection(uid)
                 .orderBy(FIELD_OCCURRED_AT, Query.Direction.DESCENDING)
                 .addSnapshotListener { snapshot, error ->
+                    // Abaikan event/PERMISSION_DENIED dari listener lama saat pengguna keluar / ganti akun.
+                    if (firebaseAuth.currentUser?.uid != uid) {
+                        return@addSnapshotListener
+                    }
                     if (error != null) {
                         close(error)
                         return@addSnapshotListener

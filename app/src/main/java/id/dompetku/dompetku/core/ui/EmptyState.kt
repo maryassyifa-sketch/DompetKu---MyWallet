@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -364,6 +367,7 @@ fun ComingSoonBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .subtleDotPattern(columns = 5, rows = 3, alignEnd = true)
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(
                     horizontal = DompetkuDimens.SpaceXl,
@@ -396,6 +400,7 @@ fun ComingSoonBottomSheet(
                         .background(DompetkuColors.SurfaceInput)
                         .pressScaleClickable(
                             pressedScale = 0.9f,
+                            role = Role.Button,
                             onClick = onDismiss,
                         ),
                     contentAlignment = Alignment.Center,
@@ -487,6 +492,7 @@ fun ActionSuccessSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(
                     horizontal = DompetkuDimens.SpaceXl,

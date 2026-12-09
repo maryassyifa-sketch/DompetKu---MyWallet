@@ -6,24 +6,44 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QueryDocumentSnapshot
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Transaction
 import id.dompetku.dompetku.data.model.Pocket
 import id.dompetku.dompetku.data.model.TransactionEntry
 import id.dompetku.dompetku.data.repository.InsufficientBalanceException
 import id.dompetku.dompetku.data.repository.InvalidTransactionAmountException
 import id.dompetku.dompetku.data.repository.InvalidTransactionNoteException
+import id.dompetku.dompetku.data.repository.PocketRepository
 import id.dompetku.dompetku.data.repository.SamePocketTransferException
 import id.dompetku.dompetku.data.repository.TransactionReceipt
 import id.dompetku.dompetku.data.repository.TransactionRepository
 import id.dompetku.dompetku.data.repository.TransactionRules
 import id.dompetku.dompetku.data.repository.UserRepository
+import id.dompetku.dompetku.feature.transactions.TransactionsViewModel
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verifyOrder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
@@ -246,6 +266,130 @@ class TransactionRulesTest {
             firestoreTx.set(txRef, any<TransactionEntry>())
             firestoreTx.update(fromRef, match<Map<String, Any>> { it["balance"] == 200_000L })
             firestoreTx.update(toRef, match<Map<String, Any>> { it["balance"] == 150_000L })
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun transactionRepository_ignoresStaleErrorAndSnapshotAfterSignOutAndPropagatesActiveError() = runTest {
+        var activeUser: FirebaseUser? = mockk { every { uid } returns "uid_tx_a" }
+        val authListenerSlot = slot<FirebaseAuth.AuthStateListener>()
+        val auth = mockk<FirebaseAuth>(relaxed = true) {
+            every { currentUser } answers { activeUser }
+            every { addAuthStateListener(capture(authListenerSlot)) } returns Unit
+        }
+        val snapshotListenerSlot = slot<EventListener<QuerySnapshot>>()
+        val registration = mockk<ListenerRegistration>(relaxed = true)
+        val txQuery = mockk<Query> {
+            every { addSnapshotListener(capture(snapshotListenerSlot)) } returns registration
+        }
+        val txCol = mockk<CollectionReference> {
+            every {
+                orderBy(TransactionRepository.FIELD_OCCURRED_AT, Query.Direction.DESCENDING)
+            } returns txQuery
+        }
+        val userDoc = mockk<DocumentReference> {
+            every { collection(TransactionRepository.COLLECTION_TRANSACTIONS) } returns txCol
+        }
+        val usersCol = mockk<CollectionReference> {
+            every { document("uid_tx_a") } returns userDoc
+        }
+        val firestore = mockk<FirebaseFirestore> {
+            every { collection(UserRepository.COLLECTION_USERS) } returns usersCol
+        }
+
+        val repo = TransactionRepository(auth, firestore)
+        val emissions = mutableListOf<List<TransactionEntry>>()
+        var streamError: Throwable? = null
+
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            try {
+                repo.observeAll().collect { emissions.add(it) }
+            } catch (t: Throwable) {
+                streamError = t
+            }
+        }
+
+        // 1. Sign-out race: stale PERMISSION_DENIED and stale snapshot arrive before AuthStateListener detaches.
+        activeUser = null
+        val staleError = mockk<FirebaseFirestoreException>()
+        snapshotListenerSlot.captured.onEvent(null, staleError)
+
+        val staleDoc = mockk<QueryDocumentSnapshot> {
+            every { toObject(TransactionEntry::class.java) } returns TransactionEntry(id = "tx_leaked", amount = 50_000L)
+        }
+        val staleSnap = mockk<QuerySnapshot> {
+            every { documents } returns listOf(staleDoc)
+        }
+        snapshotListenerSlot.captured.onEvent(staleSnap, null)
+
+        authListenerSlot.captured.onAuthStateChanged(auth)
+
+        assertNull("Stale PERMISSION_DENIED after sign-out must NOT close observeAll flow", streamError)
+        assertEquals(listOf(emptyList<TransactionEntry>()), emissions)
+
+        // 2. Account switch race: sign in as uid_tx_a, switch to uid_tx_b, old listener receives error.
+        val userA = mockk<FirebaseUser> { every { uid } returns "uid_tx_a" }
+        val userB = mockk<FirebaseUser> { every { uid } returns "uid_tx_b" }
+        val txQueryB = mockk<Query> {
+            every { addSnapshotListener(any()) } returns registration
+        }
+        val txColB = mockk<CollectionReference> {
+            every {
+                orderBy(TransactionRepository.FIELD_OCCURRED_AT, Query.Direction.DESCENDING)
+            } returns txQueryB
+        }
+        val userDocB = mockk<DocumentReference> {
+            every { collection(TransactionRepository.COLLECTION_TRANSACTIONS) } returns txColB
+        }
+        every { usersCol.document("uid_tx_b") } returns userDocB
+
+        activeUser = userA
+        authListenerSlot.captured.onAuthStateChanged(auth)
+        val oldListenerA = snapshotListenerSlot.captured
+
+        activeUser = userB
+        oldListenerA.onEvent(null, staleError)
+        assertNull("Stale error during account switch must NOT close observeAll flow", streamError)
+
+        // 3. Active-user error (UID still matches) MUST still close the flow with error.
+        activeUser = userA
+        authListenerSlot.captured.onAuthStateChanged(auth)
+        val activeError = mockk<FirebaseFirestoreException>()
+        snapshotListenerSlot.captured.onEvent(null, activeError)
+
+        assertEquals(activeError, streamError)
+        job.cancel()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun transactionsViewModel_retainsActivePocketsAndSurfacesLoadErrorOnMidStreamFailure() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val mainPocket = Pocket(id = "main", name = "Dompet Utama", balance = 400_000L, primary = true)
+            val txRepo = mockk<TransactionRepository> {
+                every { observeAll() } returns flow {
+                    emit(emptyList())
+                    throw IllegalStateException("offline mid-stream")
+                }
+            }
+            val pocketRepo = mockk<PocketRepository> {
+                every { observeAllRaw() } returns flowOf(listOf(mainPocket))
+            }
+
+            val vm = TransactionsViewModel(txRepo, pocketRepo)
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.isLoading)
+            assertEquals(1, vm.uiState.value.activePockets.size)
+            assertNotNull(
+                "loadErrorRes must be surfaced even when activePockets is already populated",
+                vm.uiState.value.loadErrorRes,
+            )
+        } finally {
+            Dispatchers.resetMain()
         }
     }
 }

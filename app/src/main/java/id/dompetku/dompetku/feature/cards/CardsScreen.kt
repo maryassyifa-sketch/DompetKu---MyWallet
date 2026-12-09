@@ -72,6 +72,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -180,11 +182,13 @@ fun CardsScreen(
                 ) {
                     ErrorBanner(
                         message = stringResource(uiState.loadErrorRes),
-                        modifier = Modifier.pressScaleClickable(
-                            pressedScale = 0.98f,
-                            role = Role.Button,
-                            onClick = onRetry,
-                        ),
+                        modifier = Modifier
+                            .clip(DompetkuRadii.CardSmall)
+                            .pressScaleClickable(
+                                pressedScale = 0.98f,
+                                role = Role.Button,
+                                onClick = onRetry,
+                            ),
                     )
                 }
             }
@@ -250,9 +254,6 @@ fun CardsScreen(
                     ) { page ->
                         val card = uiState.cards[page]
                         val linkedPocket = uiState.pocketFor(card)
-                        val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
-                            .coerceIn(-1f, 1f)
-                        val absOffset = abs(pageOffset)
 
                         CardShowcasePage(
                             card = card,
@@ -262,9 +263,10 @@ fun CardsScreen(
                             isCarouselPage = hasMultipleCards,
                             hideBalance = uiState.hideBalance,
                             tiltMode = if (hasMultipleCards) CardTiltMode.VERTICAL_ONLY else CardTiltMode.FREE_3D,
-                            pagerRotationY = if (reduceMotion || !hasMultipleCards) 0f else pageOffset * -10f,
-                            pagerScale = if (reduceMotion || !hasMultipleCards) 1f else 1f - (absOffset * 0.07f),
-                            pagerAlpha = if (reduceMotion || !hasMultipleCards) 1f else 1f - (absOffset * 0.24f),
+                            reduceMotion = reduceMotion,
+                            pageOffsetProvider = {
+                                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                            },
                             onToggleHideBalance = onToggleHideBalance,
                             onCardClick = {
                                 onClearActionError()
@@ -556,9 +558,8 @@ private fun CardShowcasePage(
     isCarouselPage: Boolean,
     hideBalance: Boolean,
     tiltMode: CardTiltMode,
-    pagerRotationY: Float,
-    pagerScale: Float,
-    pagerAlpha: Float,
+    reduceMotion: Boolean,
+    pageOffsetProvider: () -> Float,
     onToggleHideBalance: () -> Unit,
     onCardClick: () -> Unit,
     onPocketClick: () -> Unit,
@@ -575,10 +576,20 @@ private fun CardShowcasePage(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
-                scaleX = pagerScale
-                scaleY = pagerScale
-                alpha = pagerAlpha
-                rotationY = pagerRotationY
+                if (!reduceMotion && isCarouselPage) {
+                    val pageOffset = pageOffsetProvider().coerceIn(-1f, 1f)
+                    val absOffset = abs(pageOffset)
+                    val scale = 1f - (absOffset * 0.07f)
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = 1f - (absOffset * 0.24f)
+                    rotationY = pageOffset * -10f
+                } else {
+                    scaleX = 1f
+                    scaleY = 1f
+                    alpha = 1f
+                    rotationY = 0f
+                }
                 cameraDistance = 14f * density
             },
     ) {
@@ -932,6 +943,19 @@ fun VirtualCard(
         Modifier
     }
 
+    val cardClickLabel = stringResource(R.string.cards_detail_title)
+    val accessibilityModifier = if (onClick != null) {
+        Modifier.semantics(mergeDescendants = true) {
+            role = Role.Button
+            onClick(label = cardClickLabel) {
+                latestOnClick?.invoke()
+                true
+            }
+        }
+    } else {
+        Modifier
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .aspectRatio(0.629f)
@@ -955,6 +979,7 @@ fun VirtualCard(
                 ),
             )
             .border(DompetkuDimens.BorderWidthThin, borderColor, DompetkuRadii.CardSmall)
+            .then(accessibilityModifier)
             .then(gestureModifier),
     ) {
         val isCompactCard = maxWidth < 165.dp
@@ -1188,7 +1213,11 @@ private fun CardsGuideBottomSheet(
                         .size(34.dp)
                         .clip(CircleShape)
                         .background(DompetkuColors.SurfaceInput)
-                        .pressScaleClickable(pressedScale = 0.9f, onClick = onDismiss),
+                        .pressScaleClickable(
+                            pressedScale = 0.9f,
+                            role = Role.Button,
+                            onClick = onDismiss,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
@@ -1272,7 +1301,11 @@ private fun CardsHelpBottomSheet(
                         .size(34.dp)
                         .clip(CircleShape)
                         .background(DompetkuColors.SurfaceInput)
-                        .pressScaleClickable(pressedScale = 0.9f, onClick = onDismiss),
+                        .pressScaleClickable(
+                            pressedScale = 0.9f,
+                            role = Role.Button,
+                            onClick = onDismiss,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
@@ -1359,6 +1392,7 @@ private fun CardDetailBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .subtleDotPattern(columns = 5, rows = 3, alignEnd = true)
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = DompetkuDimens.SpaceLg, vertical = DompetkuDimens.SpaceSm),
         ) {
@@ -1430,7 +1464,7 @@ private fun CardDetailRow(label: String, value: String) {
             style = DompetkuTextStyles.PocketBalance,
             color = DompetkuColors.TextPrimary,
             textAlign = TextAlign.End,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )

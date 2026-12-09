@@ -10,6 +10,9 @@ import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QueryDocumentSnapshot
+import com.google.firebase.firestore.QuerySnapshot
 import id.dompetku.dompetku.data.model.AppUser
 import id.dompetku.dompetku.data.model.Pocket
 import id.dompetku.dompetku.data.model.TransactionEntry
@@ -212,5 +215,149 @@ class HomeSummaryTest {
         assertNull("Stale listener error after sign-out must NOT kill callbackFlow", streamError)
         assertEquals(listOf<AppUser?>(null), emitted)
         job.cancel()
+    }
+
+    @Test
+    fun pocketRepository_ignoresStaleErrorAndSnapshotAfterSignOutAndPropagatesActiveError() = runTest {
+        var activeUser: FirebaseUser? = mockk { every { uid } returns "uid_pocket_a" }
+        val authListenerSlot = slot<FirebaseAuth.AuthStateListener>()
+        val auth = mockk<FirebaseAuth>(relaxed = true) {
+            every { currentUser } answers { activeUser }
+            every { addAuthStateListener(capture(authListenerSlot)) } returns Unit
+        }
+        val snapshotListenerSlot = slot<EventListener<QuerySnapshot>>()
+        val registration = mockk<ListenerRegistration>(relaxed = true)
+        val pocketsCol = mockk<CollectionReference> {
+            every { addSnapshotListener(capture(snapshotListenerSlot)) } returns registration
+        }
+        val userDoc = mockk<DocumentReference> {
+            every { collection(UserRepository.COLLECTION_POCKETS) } returns pocketsCol
+        }
+        val usersCol = mockk<CollectionReference> {
+            every { document("uid_pocket_a") } returns userDoc
+        }
+        val firestore = mockk<FirebaseFirestore> {
+            every { collection(UserRepository.COLLECTION_USERS) } returns usersCol
+        }
+
+        val repo = PocketRepository(auth, firestore)
+        val emissions = mutableListOf<List<Pocket>>()
+        var streamError: Throwable? = null
+
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            try {
+                repo.observeAllRaw().collect { emissions.add(it) }
+            } catch (t: Throwable) {
+                streamError = t
+            }
+        }
+
+        // 1. Sign-out race: stale PERMISSION_DENIED and stale snapshot arrive before AuthStateListener detaches.
+        activeUser = null
+        val staleError = mockk<FirebaseFirestoreException>()
+        snapshotListenerSlot.captured.onEvent(null, staleError)
+
+        val staleDoc = mockk<QueryDocumentSnapshot> {
+            every { toObject(Pocket::class.java) } returns Pocket(id = "leaked", name = "Rahasia")
+        }
+        val staleSnap = mockk<QuerySnapshot> {
+            every { documents } returns listOf(staleDoc)
+        }
+        snapshotListenerSlot.captured.onEvent(staleSnap, null)
+
+        authListenerSlot.captured.onAuthStateChanged(auth)
+
+        assertNull("Stale PERMISSION_DENIED after sign-out must NOT close observeAllRaw flow", streamError)
+        assertEquals(listOf(emptyList<Pocket>()), emissions)
+
+        // 2. Account switch race: sign back in as uid_pocket_a, then switch to uid_pocket_b before old listener errors.
+        val userA = mockk<FirebaseUser> { every { uid } returns "uid_pocket_a" }
+        val userB = mockk<FirebaseUser> { every { uid } returns "uid_pocket_b" }
+        val pocketsColB = mockk<CollectionReference> {
+            every { addSnapshotListener(any()) } returns registration
+        }
+        val userDocB = mockk<DocumentReference> {
+            every { collection(UserRepository.COLLECTION_POCKETS) } returns pocketsColB
+        }
+        every { usersCol.document("uid_pocket_b") } returns userDocB
+
+        activeUser = userA
+        authListenerSlot.captured.onAuthStateChanged(auth)
+        val oldListenerA = snapshotListenerSlot.captured
+
+        activeUser = userB
+        oldListenerA.onEvent(null, staleError)
+        assertNull("Stale error during account switch must NOT close observeAllRaw flow", streamError)
+
+        // 3. Active-user error (UID still matches) MUST still close the flow with error.
+        activeUser = userA
+        authListenerSlot.captured.onAuthStateChanged(auth)
+        val activeError = mockk<FirebaseFirestoreException>()
+        snapshotListenerSlot.captured.onEvent(null, activeError)
+
+        assertEquals(activeError, streamError)
+        job.cancel()
+    }
+
+    @Test
+    fun homeViewModel_survivesCombinedSignOutPermissionDeniedRaceAcrossAllRepositories() = runTest {
+        var activeUser: FirebaseUser? = mockk { every { uid } returns "uid_home_a" }
+        val authListeners = mutableListOf<FirebaseAuth.AuthStateListener>()
+        val auth = mockk<FirebaseAuth>(relaxed = true) {
+            every { currentUser } answers { activeUser }
+            every { addAuthStateListener(any()) } answers {
+                authListeners.add(firstArg())
+            }
+        }
+
+        val userSnapSlot = slot<EventListener<DocumentSnapshot>>()
+        val pocketSnapSlot = slot<EventListener<QuerySnapshot>>()
+        val txSnapSlot = slot<EventListener<QuerySnapshot>>()
+        val registration = mockk<ListenerRegistration>(relaxed = true)
+
+        val pocketsCol = mockk<CollectionReference> {
+            every { addSnapshotListener(capture(pocketSnapSlot)) } returns registration
+        }
+        val txQuery = mockk<Query> {
+            every { addSnapshotListener(capture(txSnapSlot)) } returns registration
+        }
+        val txCol = mockk<CollectionReference> {
+            every {
+                orderBy(TransactionRepository.FIELD_OCCURRED_AT, Query.Direction.DESCENDING)
+            } returns txQuery
+        }
+        val userDoc = mockk<DocumentReference> {
+            every { addSnapshotListener(capture(userSnapSlot)) } returns registration
+            every { collection(UserRepository.COLLECTION_POCKETS) } returns pocketsCol
+            every { collection(TransactionRepository.COLLECTION_TRANSACTIONS) } returns txCol
+        }
+        val usersCol = mockk<CollectionReference> {
+            every { document("uid_home_a") } returns userDoc
+        }
+        val firestore = mockk<FirebaseFirestore> {
+            every { collection(UserRepository.COLLECTION_USERS) } returns usersCol
+        }
+
+        val vm = HomeViewModel(
+            userRepository = UserRepository(auth, firestore),
+            pocketRepository = PocketRepository(auth, firestore),
+            transactionRepository = TransactionRepository(auth, firestore),
+        )
+        advanceUntilIdle()
+
+        // Sign-out race across ALL three combined streams simultaneously.
+        activeUser = null
+        val staleError = mockk<FirebaseFirestoreException>()
+        userSnapSlot.captured.onEvent(null, staleError)
+        pocketSnapSlot.captured.onEvent(null, staleError)
+        txSnapSlot.captured.onEvent(null, staleError)
+        authListeners.toList().forEach { it.onAuthStateChanged(auth) }
+        advanceUntilIdle()
+
+        assertNull("Combined HomeViewModel flow must NOT enter error state on sign-out race", vm.uiState.value.loadErrorRes)
+        assertFalse(vm.uiState.value.isLoading)
+        assertTrue(vm.uiState.value.activePockets.isEmpty())
+        assertTrue(vm.uiState.value.recentTransactions.isEmpty())
+        assertNull(vm.uiState.value.user)
     }
 }

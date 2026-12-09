@@ -52,6 +52,10 @@ class PocketRepository @Inject constructor(
 
             snapshotRegistration = pocketsCollection(uid)
                 .addSnapshotListener { snapshot, error ->
+                    // Abaikan event/PERMISSION_DENIED dari listener lama saat pengguna keluar / ganti akun.
+                    if (firebaseAuth.currentUser?.uid != uid) {
+                        return@addSnapshotListener
+                    }
                     if (error != null) {
                         close(error)
                         return@addSnapshotListener

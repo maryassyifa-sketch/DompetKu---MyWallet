@@ -193,11 +193,13 @@ fun HomeScreen(
                         if (uiState.loadErrorRes != null) {
                             ErrorBanner(
                                 message = stringResource(uiState.loadErrorRes),
-                                modifier = Modifier.pressScaleClickable(
-                                    pressedScale = 0.98f,
-                                    role = Role.Button,
-                                    onClick = onRetry,
-                                ),
+                                modifier = Modifier
+                                    .clip(DompetkuRadii.CardSmall)
+                                    .pressScaleClickable(
+                                        pressedScale = 0.98f,
+                                        role = Role.Button,
+                                        onClick = onRetry,
+                                    ),
                             )
                         }
 
@@ -1204,6 +1206,7 @@ private fun RecordTypeChooserSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .subtleDotPattern(columns = 5, rows = 3, alignEnd = true)
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = DompetkuDimens.SpaceLg, vertical = DompetkuDimens.SpaceSm),
         ) {

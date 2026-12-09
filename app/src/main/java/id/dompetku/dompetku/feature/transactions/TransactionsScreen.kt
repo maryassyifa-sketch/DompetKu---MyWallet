@@ -60,6 +60,7 @@ import id.dompetku.dompetku.core.theme.subtleDotPattern
 import id.dompetku.dompetku.core.theme.verticalRotatedWordmark
 import id.dompetku.dompetku.core.ui.ComingSoonBottomSheet
 import id.dompetku.dompetku.core.ui.ComingSoonMicroBadge
+import id.dompetku.dompetku.core.ui.ErrorBanner
 import id.dompetku.dompetku.core.ui.ErrorStateCard
 import id.dompetku.dompetku.core.ui.FeatureTile
 import id.dompetku.dompetku.core.ui.HideBalanceText
@@ -103,8 +104,10 @@ private data class TrxComingSoonPayload(
 fun TransactionsScreen(
     modifier: Modifier = Modifier,
     state: TabScreenState = TabScreenState.Content,
+    loadErrorMessage: String? = null,
     featuredCard: FeaturedCardSummary? = null,
     isCardsLoading: Boolean = false,
+    cardsErrorMessage: String? = null,
     fallbackPrimaryPocket: Pocket? = null,
     hideBalance: Boolean = false,
     onToggleHideBalance: () -> Unit = {},
@@ -117,6 +120,7 @@ fun TransactionsScreen(
     onAddCardClick: () -> Unit = {},
     onOpenPocketClick: (String) -> Unit = {},
     onRetry: () -> Unit = {},
+    onRetryCards: () -> Unit = onRetry,
 ) {
     var showMoreFeaturesSheet by remember { mutableStateOf(false) }
     var comingSoonPayload by remember { mutableStateOf<TrxComingSoonPayload?>(null) }
@@ -183,6 +187,21 @@ fun TransactionsScreen(
                     )
 
                     else -> {
+                        if (loadErrorMessage != null) {
+                            ErrorBanner(
+                                message = loadErrorMessage,
+                                modifier = Modifier
+                                    .padding(bottom = 12.dp)
+                                    .clip(DompetkuRadii.CardSmall)
+                                    .pressScaleClickable(
+                                        pressedScale = 0.98f,
+                                        role = Role.Button,
+                                        hapticFeedback = true,
+                                        onClick = onRetry,
+                                    ),
+                            )
+                        }
+
                         // 2. Subjudul "Transfer & Bayar" + Grid 4x2 (Transaksi.jpeg)
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -358,12 +377,14 @@ fun TransactionsScreen(
                                 TransactionsCardSummaryBlock(
                                     featuredCard = featuredCard,
                                     isCardsLoading = isCardsLoading,
+                                    cardsErrorMessage = cardsErrorMessage,
                                     fallbackPrimaryPocket = fallbackPrimaryPocket,
                                     hideBalance = hideBalance,
                                     isCompactWidth = isCompactWidth,
                                     onToggleHideBalance = onToggleHideBalance,
                                     onCardClick = onSeeAllCardsClick,
                                     onCreateCardClick = onAddCardClick,
+                                    onRetryCards = onRetryCards,
                                     onPocketPillClick = { pocketId -> onOpenPocketClick(pocketId) },
                                 )
                             }
@@ -439,12 +460,14 @@ fun TransactionsScreen(
 private fun TransactionsCardSummaryBlock(
     featuredCard: FeaturedCardSummary?,
     isCardsLoading: Boolean,
+    cardsErrorMessage: String?,
     fallbackPrimaryPocket: Pocket?,
     hideBalance: Boolean,
     isCompactWidth: Boolean,
     onToggleHideBalance: () -> Unit,
     onCardClick: () -> Unit,
     onCreateCardClick: () -> Unit,
+    onRetryCards: () -> Unit,
     onPocketPillClick: (String) -> Unit,
 ) {
     val activePocket = featuredCard?.pocket ?: fallbackPrimaryPocket
@@ -490,7 +513,26 @@ private fun TransactionsCardSummaryBlock(
                     )
                 }
             }
+        } else if (cardsErrorMessage != null && featuredCard == null) {
+            ErrorStateCard(
+                message = cardsErrorMessage,
+                onRetry = onRetryCards,
+            )
         } else if (featuredCard != null) {
+            if (cardsErrorMessage != null) {
+                ErrorBanner(
+                    message = cardsErrorMessage,
+                    modifier = Modifier
+                        .padding(bottom = DompetkuDimens.SpaceSm)
+                        .clip(DompetkuRadii.CardSmall)
+                        .pressScaleClickable(
+                            pressedScale = 0.98f,
+                            role = Role.Button,
+                            hapticFeedback = true,
+                            onClick = onRetryCards,
+                        ),
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

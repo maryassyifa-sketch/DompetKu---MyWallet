@@ -63,7 +63,6 @@ object DompetkuColors {
     val HeroAmberEnd = Color(0xFFEC8400)
     val BannerCreamStart = Color(0xFFFAF4E8)
     val BannerCreamEnd = Color(0xFFFFECC4)
-    val BackgroundAmberTint = Color(0xFFFFDF9B)
     val PatternAmber = Color(0xFFD98700)
 
     val QuickActionBlueBg = Color(0xFFE8F6FA)

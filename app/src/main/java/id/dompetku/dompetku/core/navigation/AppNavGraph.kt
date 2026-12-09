@@ -640,11 +640,13 @@ fun AppNavGraph(
 
             // Tab 3: Transaksi (M6b penuh + integrasi Kartu Dompetku real-time M7)
             composable(Routes.TRANSACTIONS) {
+                val trxLoadErrorMessage = transactionsUiState.loadErrorRes?.let { stringResource(it) }
+                val cardsLoadErrorMessage = cardsUiState.loadErrorRes?.let { stringResource(it) }
                 val trxTabState = when {
                     transactionsUiState.isLoading && transactionsUiState.activePockets.isEmpty() ->
                         TabScreenState.Loading
-                    transactionsUiState.loadErrorRes != null && transactionsUiState.activePockets.isEmpty() ->
-                        TabScreenState.Error(stringResource(transactionsUiState.loadErrorRes!!))
+                    trxLoadErrorMessage != null && transactionsUiState.activePockets.isEmpty() ->
+                        TabScreenState.Error(trxLoadErrorMessage)
                     else -> TabScreenState.Content
                 }
                 val liveFeaturedCard = remember(cardsUiState.featuredCard, cardsUiState.allPocketsMap) {
@@ -659,8 +661,10 @@ fun AppNavGraph(
                 }
                 TransactionsScreen(
                     state = trxTabState,
+                    loadErrorMessage = trxLoadErrorMessage,
                     featuredCard = liveFeaturedCard,
                     isCardsLoading = cardsUiState.isLoading,
+                    cardsErrorMessage = cardsLoadErrorMessage,
                     fallbackPrimaryPocket = homeUiState.primaryPocket,
                     hideBalance = cardsUiState.hideBalance,
                     onToggleHideBalance = toggleSharedHideBalance,
@@ -695,6 +699,7 @@ fun AppNavGraph(
                         transactionsViewModel.startObserving()
                         cardsViewModel.startObserving()
                     },
+                    onRetryCards = cardsViewModel::startObserving,
                 )
             }
 

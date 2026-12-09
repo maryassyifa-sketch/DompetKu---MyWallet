@@ -359,13 +359,15 @@ fun CreatePocketPickerScreen(
                             }
                         },
                         label = "picker_business_content",
-                    ) { _ ->
-                        EmptyState(
-                            title = stringResource(R.string.pocket_picker_business_title),
-                            subtitle = stringResource(R.string.pocket_picker_business_desc),
-                            actionLabel = stringResource(R.string.pocket_picker_tab_personal),
-                            onActionClick = { selectedTab = PickerTab.PERSONAL },
-                        )
+                    ) { tab ->
+                        if (tab == PickerTab.BUSINESS) {
+                            EmptyState(
+                                title = stringResource(R.string.pocket_picker_business_title),
+                                subtitle = stringResource(R.string.pocket_picker_business_desc),
+                                actionLabel = stringResource(R.string.pocket_picker_tab_personal),
+                                onActionClick = { selectedTab = PickerTab.PERSONAL },
+                            )
+                        }
                     }
                 }
             }

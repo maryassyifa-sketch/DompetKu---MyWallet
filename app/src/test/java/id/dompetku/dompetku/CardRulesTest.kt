@@ -5,6 +5,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -306,5 +307,62 @@ class CardRulesTest {
         assertNull("Stale PERMISSION_DENIED after sign-out must NOT close observeAll flow", streamError)
         assertEquals(listOf(emptyList<CardItem>()), emissions)
         job.cancel()
+    }
+
+    @Test
+    fun cardsViewModel_survivesCombinedSignOutPermissionDeniedRaceAcrossAllRepositories() = runTest {
+        var activeUser: FirebaseUser? = mockk { every { uid } returns "uid_cards_a" }
+        val authListeners = mutableListOf<FirebaseAuth.AuthStateListener>()
+        val auth = mockk<FirebaseAuth>(relaxed = true) {
+            every { currentUser } answers { activeUser }
+            every { addAuthStateListener(any()) } answers {
+                authListeners.add(firstArg())
+            }
+        }
+
+        val cardSnapSlot = slot<EventListener<QuerySnapshot>>()
+        val pocketSnapSlot = slot<EventListener<QuerySnapshot>>()
+        val userSnapSlot = slot<EventListener<DocumentSnapshot>>()
+        val registration = mockk<ListenerRegistration>(relaxed = true)
+
+        val cardsCol = mockk<CollectionReference> {
+            every { addSnapshotListener(capture(cardSnapSlot)) } returns registration
+        }
+        val pocketsCol = mockk<CollectionReference> {
+            every { addSnapshotListener(capture(pocketSnapSlot)) } returns registration
+        }
+        val userDoc = mockk<DocumentReference> {
+            every { addSnapshotListener(capture(userSnapSlot)) } returns registration
+            every { collection(CardRepository.COLLECTION_CARDS) } returns cardsCol
+            every { collection(UserRepository.COLLECTION_POCKETS) } returns pocketsCol
+        }
+        val usersCol = mockk<CollectionReference> {
+            every { document("uid_cards_a") } returns userDoc
+        }
+        val firestore = mockk<FirebaseFirestore> {
+            every { collection(UserRepository.COLLECTION_USERS) } returns usersCol
+        }
+
+        val vm = CardsViewModel(
+            cardRepository = CardRepository(auth, firestore),
+            pocketRepository = PocketRepository(auth, firestore),
+            userRepository = UserRepository(auth, firestore),
+        )
+        advanceUntilIdle()
+
+        // Sign-out race across ALL three combined streams simultaneously.
+        activeUser = null
+        val staleError = mockk<FirebaseFirestoreException>()
+        cardSnapSlot.captured.onEvent(null, staleError)
+        pocketSnapSlot.captured.onEvent(null, staleError)
+        userSnapSlot.captured.onEvent(null, staleError)
+        authListeners.toList().forEach { it.onAuthStateChanged(auth) }
+        advanceUntilIdle()
+
+        assertNull("Combined CardsViewModel flow must NOT enter error state on sign-out race", vm.uiState.value.loadErrorRes)
+        assertFalse(vm.uiState.value.isLoading)
+        assertTrue(vm.uiState.value.cards.isEmpty())
+        assertTrue(vm.uiState.value.activePockets.isEmpty())
+        assertEquals("", vm.uiState.value.defaultHolderName)
     }
 }
